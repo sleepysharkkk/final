@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model AB v1.5 雲端即時整合分析 — 逢甲 IE 智慧製造數位雙生平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #eef2f6;
+      color: #1e293b;
+    }
+    .nav-pill-active {
+      background-color: #3b5998;
+      color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(59, 89, 152, 0.35);
+    }
+    .nav-pill-inactive {
+      background-color: #e2e8f0;
+      color: #334155;
+      font-weight: 600;
+    }
+    .nav-pill-inactive:hover {
+      background-color: #cbd5e1;
+      color: #0f172a;
+    }
+    .summary-row {
+      background-color: #eef5db !important;
+      font-weight: 700;
+    }
+    input[type="range"] {
+      accent-color: #3b5998;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部標題與雲端連線控制列 -->
+  <header class="bg-white border-b border-slate-200 shadow-2xs sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-[#3b5998] text-white flex items-center justify-center font-bold text-sm shadow-xs">
+          AB
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900">Model AB v1.5 生產線整合分析</h1>
+            <span id="cloud-status-badge" class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+              <span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>
+              正在連線 Supabase 雲端...
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">逢甲大學工業工程與系統管理學系 ｜ Supabase 雲端即時同步與 What-if 模擬系統</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center space-x-1.5 text-xs text-slate-600 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200 cursor-pointer">
+          <input type="checkbox" id="auto-sync-toggle" onchange="toggleAutoSync()" class="rounded text-[#3b5998]" />
+          <span>每 15 秒自動同步</span>
+        </label>
+        <button onclick="syncFromSupabase()" id="btn-cloud-sync" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-2xs transition flex items-center space-x-1">
+          <span>↻ 立即同步雲端</span>
+        </button>
+        <input type="file" id="multi-file-input" accept=".json,.csv" multiple class="hidden" onchange="handleMultiFileSelect(event)" />
+        <button onclick="document.getElementById('multi-file-input').click()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 transition">
+          + 本機匯入
+        </button>
+      </div>
+    </div>
+
+    <!-- 8 大模組分頁導航列 -->
+    <div class="bg-slate-100/90 border-t border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto" id="main-nav-tabs">
+        <button onclick="switchModule(1)" id="nav-tab-1" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">1 生產戰情</button>
+        <button onclick="switchModule(2)" id="nav-tab-2" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-active">2 跨組生產績效</button>
+        <button onclick="switchModule(3)" id="nav-tab-3" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">3 WIP / 流程</button>
+        <button onclick="switchModule(4)" id="nav-tab-4" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">4 產線統計</button>
+        <button onclick="switchModule(5)" id="nav-tab-5" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">5 經驗分布模擬</button>
+        <button onclick="switchModule(6)" id="nav-tab-6" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">6 變異與緩衝</button>
+        <button onclick="switchModule(7)" id="nav-tab-7" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">7 模擬紀錄 / API</button>
+        <button onclick="switchModule(8)" id="nav-tab-8" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">8 資料 / 同步</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 提示訊息框 -->
+  <div id="toast-banner" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4">
+    <div id="toast-content" class="rounded-lg px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between shadow-2xs">
+      <span id="toast-text"></span>
+      <button onclick="document.getElementById('toast-banner').classList.add('hidden')" class="underline ml-4 text-xs">關閉</button>
+    </div>
+  </div>
+
+  <!-- 主內容區塊 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- 場次選擇器 (共用控制條) -->
+    <div id="global-run-selector" class="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-slate-500">目前檢視組別 / 場次 (Run)：</span>
+        <select id="run-select-dropdown" onchange="selectActiveRun(this.value)" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50">
+          <option value="">載入中...</option>
+        </select>
+        <span id="run-quick-info" class="text-xs text-slate-500"></span>
+      </div>
+      <div class="flex items-center space-x-2 text-xs">
+        <label class="text-slate-500 font-medium">達標目標件數 (N)：</label>
+        <input type="number" id="target-units-input" value="7" min="1" max="100" onchange="recomputeAll()" class="w-16 border border-slate-300 rounded px-2 py-1 text-center font-bold text-slate-800" />
+        <span class="text-slate-400">件</span>
+      </div>
+    </div>
+
+    <!-- ==================== 模組 1：生產戰情 ==================== -->
+    <section id="module-1" class="hidden space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4" id="m1-kpi-cards"></div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">即時產線工作站狀態與瓶頸監控</h2>
+            <p class="text-xs text-slate-500">紅框標示為該場次最大平均作業時間之瓶頸站點，黃色虛線框為站間緩衝區</p>
+          </div>
+          <span id="m1-run-meta" class="text-xs bg-slate-100 text-slate-700 px-3 py-1 rounded-md font-medium"></span>
+        </div>
+        <div id="m1-topology" class="flex items-center gap-2 overflow-x-auto p-4 bg-slate-50 rounded-lg border border-slate-200/70"></div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <h3 class="text-base font-bold text-slate-800 mb-3">各工作站作業節拍與完工概況</h3>
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <th class="py-2.5 px-3">工作站</th>
+              <th class="py-2.5 px-3">完成件數</th>
+              <th class="py-2.5 px-3">平均作業時間 (秒)</th>
+              <th class="py-2.5 px-3">最短 / 最長 (秒)</th>
+              <th class="py-2.5 px-3">標準差 (秒)</th>
+              <th class="py-2.5 px-3">累積總加工 (秒)</th>
+              <th class="py-2.5 px-3">站點診斷</th>
+            </tr>
+          </thead>
+          <tbody id="m1-station-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 2：跨組生產績效 ==================== -->
+    <section id="module-2" class="space-y-5">
+      <!-- 卡片 1：跨組整線生產績效 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-lg font-bold text-slate-900">跨組整線生產績效</h2>
+          <div class="flex items-center space-x-2 text-xs">
+            <span class="text-slate-500">顯示層級：</span>
+            <select id="m2-group-mode" onchange="renderModule2()" class="border border-slate-300 rounded-md px-2.5 py-1 bg-white font-medium text-slate-700">
+              <option value="group">依組別彙總 (G01, G02...)</option>
+              <option value="run">依獨立場次展開 (G01-T1, G01-T2...)</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500 leading-relaxed mb-4">
+          每組／場次／Run 為獨立產線。<strong>實際總生產時間</strong> ＝ 末件完工 − 整線最早開工；<strong>達標時間</strong> ＝ 第 N 件完工 − 整線最早開工（僅確認唯一終點且達標者）。<strong>CT①</strong> ＝ 首末成品完工時間差 ÷ (N−1)，至少兩件；<strong>CT②</strong> ＝ 實際總生產時間 ÷ 成品數。<strong>產出率 (件/小時)</strong> ＝ 3600 ÷ CT①。跨組指標取有效組等權平均，成品數取合計，WIP 峰值取最大。
+        </p>
+
+        <table class="w-full text-center border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b-2 border-slate-200 bg-slate-50/80 text-slate-600 font-semibold">
+              <th class="py-3 px-3">組別 / 場次</th>
+              <th class="py-3 px-3">成品數 / 終點站</th>
+              <th class="py-3 px-3">實際總生產時間 (秒)</th>
+              <th class="py-3 px-3">達標生產時間 (秒)</th>
+              <th class="py-3 px-3">達標排名</th>
+              <th class="py-3 px-3">整線 CT① (秒/件)</th>
+              <th class="py-3 px-3">整線 CT② (秒/件)</th>
+              <th class="py-3 px-3">產出率 (件/小時)</th>
+              <th class="py-3 px-3">WIP 峰值</th>
+            </tr>
+          </thead>
+          <tbody id="m2-line-perf-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+
+      <!-- 卡片 2：跨組工作站時間績效 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <h2 class="text-lg font-bold text-slate-900 mb-2">跨組工作站時間績效</h2>
+        <p class="text-xs text-slate-500 leading-relaxed mb-4">
+          只計已完工紀錄：<strong>首件非加工</strong>從整線最早已完工事件開工至本站首件開工；其餘為前件完工至後件開工，僅計 <code class="bg-slate-100 px-1 rounded">0 &lt; 間隔 &lt; 600 秒</code>，不計末件完工後。<strong>單站加工占比</strong> ＝ 總加工 ÷ (總加工 + 總非加工)。各站等權平均，再各組等權平均；不加總為整線時間。缺有效樣本顯示 <code class="bg-slate-100 px-1 rounded">—</code>。
+        </p>
+
+        <table class="w-full text-center border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b-2 border-slate-200 bg-slate-50/80 text-slate-600 font-semibold">
+              <th class="py-3 px-3">組別 / 場次</th>
+              <th class="py-3 px-3">有效站數 / 總站數</th>
+              <th class="py-3 px-3">平均每站總加工 (秒)</th>
+              <th class="py-3 px-3">平均每站總非加工 (秒)</th>
+              <th class="py-3 px-3">各站平均加工占比</th>
+              <th class="py-3 px-3">各站平均非加工占比</th>
+            </tr>
+          </thead>
+          <tbody id="m2-station-perf-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 3：WIP / 流程 ==================== -->
+    <section id="module-3" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+        <h2 class="text-base font-bold text-slate-800 mb-1">站間緩衝區在製品 (WIP) 峰值與流量分析</h2>
+        <p class="text-xs text-slate-500 mb-4">追蹤各緩衝區在生產過程中的最大堆積數量與進出紀錄（來自 Supabase <code class="bg-slate-100 px-1 rounded">wip_timeline</code> / <code class="bg-slate-100 px-1 rounded">event</code>）</p>
+        <div id="m3-buffer-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5"></div>
+
+        <h3 class="text-sm font-bold text-slate-700 mb-2">WIP 時間軸與過站明細</h3>
+        <div class="overflow-x-auto max-h-80 overflow-y-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-100 text-slate-600">
+              <tr>
+                <th class="py-2 px-3">時間戳記</th>
+                <th class="py-2 px-3">緩衝區 / 站點</th>
+                <th class="py-2 px-3">產品 ID</th>
+                <th class="py-2 px-3">事件動作</th>
+                <th class="py-2 px-3">變化前 WIP</th>
+                <th class="py-2 px-3">變化後 WIP</th>
+              </tr>
+            </thead>
+            <tbody id="m3-wip-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 4：產線統計 ==================== -->
+    <section id="module-4" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+          <h3 class="text-base font-bold text-slate-800 mb-1">各工作站實際時間分布 (秒)</h3>
+          <p class="text-xs text-slate-500 mb-4">拆解首件非加工等待、累計加工時間、加工間隔與末件完工後時間</p>
+          <div class="flex flex-wrap gap-3 text-xs mb-4">
+            <span class="flex items-center"><span class="w-3 h-3 bg-slate-400 mr-1 rounded-xs"></span>首件非加工</span>
+            <span class="flex items-center"><span class="w-3 h-3 bg-emerald-500 mr-1 rounded-xs"></span>累計加工時間</span>
+            <span class="flex items-center"><span class="w-3 h-3 bg-amber-500 mr-1 rounded-xs"></span>加工間隔 (0&lt;間隔&lt;600s)</span>
+            <span class="flex items-center"><span class="w-3 h-3 bg-slate-600 mr-1 rounded-xs"></span>末件完工後</span>
+          </div>
+          <div id="m4-time-bars" class="space-y-4"></div>
+        </div>
+
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+          <h3 class="text-base font-bold text-slate-800 mb-1">單站加工占比 vs 非加工占比 (%)</h3>
+          <p class="text-xs text-slate-500 mb-4">公式：單站加工占比 ＝ 總加工 ÷ (總加工 ＋ 總非加工)</p>
+          <div id="m4-ratio-bars" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 5：經驗分布模擬 (Monte Carlo) ==================== -->
+    <section id="module-5" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">經驗分布隨機模擬 (Empirical Distribution Simulation)</h2>
+            <p class="text-xs text-slate-500">直接從各站實測過站秒數樣本進行 Bootstrap 經驗分布抽樣，評估隨機波動下的總完工時間與產出率區間</p>
+          </div>
+          <div class="flex items-center space-x-2">
+            <label class="text-xs text-slate-600">模擬批次數：</label>
+            <select id="m5-trials" class="border border-slate-300 rounded px-2 py-1 text-xs font-bold">
+              <option value="200">200 次</option>
+              <option value="500" selected>500 次</option>
+              <option value="1000">1000 次</option>
+            </select>
+            <label class="text-xs text-slate-600">每批件數：</label>
+            <input type="number" id="m5-batch-size" value="10" min="2" max="100" class="w-14 border border-slate-300 rounded px-2 py-1 text-xs font-bold text-center" />
+            <button onclick="runEmpiricalSimulation()" class="px-3.5 py-1.5 bg-[#3b5998] hover:bg-[#2d4373] text-white text-xs font-semibold rounded-lg transition">
+              執行經驗分布模擬
+            </button>
+          </div>
+        </div>
+
+        <div id="m5-results-area" class="space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 6：變異與緩衝 (W4 What-if 模擬器) ==================== -->
+    <section id="module-6" class="hidden space-y-5">
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-blue-950">W4 What-if 改善模擬：基準模型 ＋ 至少三個改善情境</h3>
+          <p class="text-xs text-blue-800 mt-0.5">切換預設改善情境或拖曳調整單站工時、平行人力與站間緩衝上限，即時比較產出率與瓶頸轉移</p>
+        </div>
+        <div class="flex flex-wrap gap-2" id="m6-scenario-pills"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h4 id="m6-sc-title" class="text-base font-bold text-slate-800">情境名稱</h4>
+              <p id="m6-sc-desc" class="text-xs text-slate-500">說明</p>
+            </div>
+            <button onclick="saveScenarioToLog()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg transition">
+              寫入模擬紀錄 (模組7)
+            </button>
+          </div>
+          <div id="m6-controls" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-slate-900 text-white rounded-xl p-5 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+              <span class="text-xs font-bold text-blue-400 uppercase">即時績效預測</span>
+              <span id="m6-bn-badge" class="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold">瓶頸：--</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="bg-slate-800 p-3 rounded-lg">
+                <div class="text-slate-400">理論週期 CT</div>
+                <div id="m6-ct" class="text-lg font-bold mt-1">-- 秒</div>
+              </div>
+              <div class="bg-slate-800 p-3 rounded-lg">
+                <div class="text-slate-400">生產線平衡率</div>
+                <div id="m6-bal" class="text-lg font-bold text-emerald-400 mt-1">-- %</div>
+              </div>
+              <div class="bg-slate-800 p-3 rounded-lg">
+                <div class="text-slate-400">預估產出率</div>
+                <div id="m6-th" class="text-lg font-bold text-blue-400 mt-1">-- 件/hr</div>
+              </div>
+              <div class="bg-slate-800 p-3 rounded-lg">
+                <div class="text-slate-400">較基準提升</div>
+                <div id="m6-gain" class="text-lg font-bold text-amber-400 mt-1">-- %</div>
+              </div>
+            </div>
+            <div id="m6-load-bars" class="space-y-2 pt-2"></div>
+          </div>
+          <div id="m6-advice" class="bg-slate-800 p-3 rounded-lg text-xs text-slate-300 border border-slate-700"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 7：模擬紀錄 / API ==================== -->
+    <section id="module-7" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">What-if 模擬方案紀錄與 SimPy API 參數匯出</h2>
+            <p class="text-xs text-slate-500">彙整基準模型與各改善情境對比結果，可直接匯出 CSV 放入 W4/W5 簡報，或匯出 JSON 供 Python SimPy 讀取</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportSimPyApiJson()" class="px-3 py-1.5 bg-[#3b5998] hover:bg-[#2d4373] text-white text-xs font-semibold rounded-lg">
+              匯出 SimPy API JSON
+            </button>
+            <button onclick="exportComparisonTableCsv()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg">
+              匯出對比表 CSV
+            </button>
+          </div>
+        </div>
+
+        <table class="w-full text-center border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+              <th class="py-2.5 px-3 text-left">模擬方案名稱</th>
+              <th class="py-2.5 px-3">IE 改善策略</th>
+              <th class="py-2.5 px-3">瓶頸工作站</th>
+              <th class="py-2.5 px-3">整線 CT (秒/件)</th>
+              <th class="py-2.5 px-3">生產線平衡率</th>
+              <th class="py-2.5 px-3">總緩衝容量</th>
+              <th class="py-2.5 px-3">產出率 (件/小時)</th>
+              <th class="py-2.5 px-3">較基準提升</th>
+            </tr>
+          </thead>
+          <tbody id="m7-records-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 8：資料 / 同步 ==================== -->
+    <section id="module-8" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Supabase 雲端資料庫連線與同步狀態</h2>
+            <p class="text-xs text-slate-500">直接對接 <code class="bg-slate-100 px-1 rounded">https://dnbngzuwaltmkalfyydk.supabase.co/rest/v1/</code> 五張資料表（event, station_wip, station_flow, production_run, wip_timeline）</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="syncFromSupabase()" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-lg">
+              ↻ 重新從雲端抓取全部組別
+            </button>
+            <button onclick="document.getElementById('multi-file-input').click()" class="px-3.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 text-xs font-semibold rounded-lg">
+              + 追加本機 JSON / CSV
+            </button>
+          </div>
+        </div>
+
+        <div id="m8-sync-summary" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ================= Supabase 雲端連線設定 (來自 SUPABASE.xlsx) =================
+    const SUPABASE_CONFIG = {
+      url: 'https://dnbngzuwaltmkalfyydk.supabase.co/rest/v1',
+      key: 'sb_publishable_DeHuWKMzk_smJiNPn4XJfw_-q0MiP-s'
+    };
+
+    // ================= 全域狀態管理 =================
+    let store = {
+      runs: {},             // { runKey: { runKey, groupId, roundLabel, events: [...], wipTimeline: [...], metrics: {...} } }
+      activeRunKey: null,
+      cloudStats: {
+        lastSyncTime: null,
+        eventCount: 0,
+        runCount: 0,
+        wipCount: 0,
+        flowCount: 0,
+        stationWipCount: 0,
+        status: 'connecting'
+      },
+      scenarios: [],
+      activeScenarioIdx: 0,
+      savedLogs: [],
+      autoSyncTimer: null
+    };
+
+    // ================= Supabase REST API 自動抓取引擎 =================
+    async function syncFromSupabase() {
+      const badge = document.getElementById('cloud-status-badge');
+      const syncBtn = document.getElementById('btn-cloud-sync');
+      badge.className = 'inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold';
+      badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>同步雲端資料中...';
+      syncBtn.disabled = true;
+
+      const headers = {
+        'apikey': SUPABASE_CONFIG.key,
+        'Authorization': `Bearer ${SUPABASE_CONFIG.key}`,
+        'Content-Type': 'application/json'
+      };
+
+      // 輔助分頁抓取函式（避免超過單次 1000 筆上限）
+      async function fetchAllRows(tableName) {
+        let all = [];
+        let offset = 0;
+        const pageSize = 1000;
+        while (true) {
+          const res = await fetch(`${SUPABASE_CONFIG.url}/${tableName}?select=*&limit=${pageSize}&offset=${offset}`, { headers });
+          if (!res.ok) {
+            // 若部分輔助表不存在或權限不同，回傳空陣列而不中斷主流程
+            if (tableName !== 'event') return [];
+            throw new Error(`HTTP ${res.status} (${tableName})`);
+          }
+          const rows = await res.json();
+          all = all.concat(rows);
+          if (rows.length < pageSize) break;
+          offset += pageSize;
+        }
+        return all;
+      }
+
+      try {
+        const [events, runs, wipTimeline, stationFlows, stationWips] = await Promise.all([
+          fetchAllRows('event'),
+          fetchAllRows('production_run'),
+          fetchAllRows('wip_timeline'),
+          fetchAllRows('station_flow'),
+          fetchAllRows('station_wip')
+        ]);
+
+        // 清空並重建雲端資料集
+        store.runs = {};
+        const runLookup = {};
+        runs.forEach(r => {
+          const gId = r.group_id || 'UNKNOWN';
+          const code = r.flow_key || r.run_code || (r.round ? `${gId}-${r.round}` : r.id);
+          if (r.id) runLookup[r.id] = { flowKey: code, groupId: gId };
+          if (r.run_uuid) runLookup[r.run_uuid] = { flowKey: code, groupId: gId };
+          if (r.run_id) runLookup[r.run_id] = { flowKey: code, groupId: gId };
+        });
+
+        events.forEach(ev => {
+          if (!ev.station_id || !ev.start_time || !ev.finish_time) return;
+          const mapped = runLookup[ev.run_uuid] || runLookup[ev.run_id] || {};
+          const gId = ev.group_id || mapped.groupId || (ev.flow_key ? ev.flow_key.split('-')[0] : 'G01');
+          let rKey = ev.flow_key || mapped.flowKey || ev.run_code;
+          if (!rKey && ev.product_id && ev.product_id.includes('-')) {
+            const pfx = ev.product_id.split('-')[0].replace('TEST', 'T');
+            rKey = `${gId}-${pfx}`;
+          }
+          if (!rKey) rKey = `${gId}-T1`;
+
+          if (!store.runs[rKey]) {
+            store.runs[rKey] = {
+              runKey: rKey,
+              groupId: gId,
+              roundLabel: rKey,
+              events: [],
+              wipTimeline: []
+            };
+          }
+
+          const startMs = new Date(ev.start_time).getTime();
+          const finishMs = new Date(ev.finish_time).getTime();
+          const dur = (ev.duration_sec !== null && ev.duration_sec !== undefined)
+            ? Number(ev.duration_sec)
+            : (finishMs - startMs) / 1000;
+
+          store.runs[rKey].events.push({
+            product_id: ev.product_id || '-',
+            station_id: ev.station_id,
+            start_time: ev.start_time,
+            finish_time: ev.finish_time,
+            startMs,
+            finishMs,
+            duration_sec: dur,
+            wip_before_start: Number(ev.wip_before_start || 0),
+            wip_after_finish: Number(ev.wip_after_finish || 0),
+            status: ev.status || 'COMPLETED'
+          });
+        });
+
+        wipTimeline.forEach(w => {
+          const mapped = runLookup[w.run_uuid] || runLookup[w.run_id] || {};
+          const rKey = w.flow_key || mapped.flowKey || w.run_code;
+          if (rKey && store.runs[rKey]) {
+            store.runs[rKey].wipTimeline.push(w);
+          }
+        });
+
+        const nowStr = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+        store.cloudStats = {
+          lastSyncTime: nowStr,
+          eventCount: events.length,
+          runCount: Object.keys(store.runs).length,
+          wipCount: wipTimeline.length,
+          flowCount: stationFlows.length,
+          stationWipCount: stationWips.length,
+          status: 'connected'
+        };
+
+        badge.className = 'inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>已連線雲端 (${store.cloudStats.runCount} 場次 / ${nowStr} 更新)`;
+
+        recomputeAll();
+        showToast(`雲端同步成功！已從 Supabase 載入 ${store.cloudStats.runCount} 個場次（共 ${events.length} 筆過站事件）。`, 'success');
+      } catch (err) {
+        console.error('Supabase sync error:', err);
+        store.cloudStats.status = 'error';
+        badge.className = 'inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 mr-1.5"></span>雲端連線異常（可改用本機匯入）`;
+        showToast(`Supabase 連線失敗：${err.message}。若開啟了 CORS 限制，可改用「+ 本機匯入」或 GitHub JSON 清單模式。`, 'error');
+      } finally {
+        syncBtn.disabled = false;
+      }
+    }
+
+    function toggleAutoSync() {
+      const checked = document.getElementById('auto-sync-toggle').checked;
+      if (store.autoSyncTimer) {
+        clearInterval(store.autoSyncTimer);
+        store.autoSyncTimer = null;
+      }
+      if (checked) {
+        store.autoSyncTimer = setInterval(syncFromSupabase, 15000);
+        showToast('已開啟每 15 秒自動從 Supabase 同步最新資料。', 'success');
+      } else {
+        showToast('已關閉自動輪詢同步。', 'success');
+      }
+    }
+
+    // ================= 本機 JSON / CSV 備援匯入 =================
+    function handleMultiFileSelect(event) {
+      const files = Array.from(event.target.files || []);
+      if (files.length === 0) return;
+
+      let processed = 0;
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          try {
+            const text = e.target.result.replace(/^\uFEFF/, '').trim();
+            if (file.name.toLowerCase().endsWith('.json') || text.startsWith('{')) {
+              const json = JSON.parse(text);
+              ingestRelayJson(json);
+            } else {
+              ingestCsvFile(text);
+            }
+          } catch (err) {
+            showToast(`檔案 ${file.name} 解析失敗：${err.message}`, 'error');
+          } finally {
+            processed++;
+            if (processed === files.length) {
+              recomputeAll();
+              showToast(`已合併匯入 ${files.length} 個本機檔案！`, 'success');
+            }
+          }
+        };
+        reader.readAsText(file, 'UTF-8');
+      });
+      event.target.value = '';
+    }
+
+    function ingestRelayJson(data) {
+      if (!data.ta1_events || !Array.isArray(data.ta1_events)) {
+        throw new Error('找不到 ta1_events 陣列');
+      }
+      const groupId = (data.metadata && data.metadata.group_id) || 'G01';
+      const runMap = {};
+      if (Array.isArray(data.ta4_production_run)) {
+        data.ta4_production_run.forEach(r => {
+          runMap[r.id] = r.flow_key || `${r.group_id || groupId}-${r.round || r.id}`;
+        });
+      }
+
+      data.ta1_events.forEach(ev => {
+        if (!ev.station_id || !ev.start_time || !ev.finish_time) return;
+        let rKey = runMap[ev.run_id];
+        if (!rKey && ev.product_id && ev.product_id.includes('-')) {
+          const pfx = ev.product_id.split('-')[0].replace('TEST', 'T');
+          rKey = `${groupId}-${pfx}`;
+        }
+        if (!rKey) rKey = `${groupId}-T1`;
+
+        if (!store.runs[rKey]) {
+          store.runs[rKey] = { runKey: rKey, groupId: rKey.split('-')[0] || groupId, roundLabel: rKey, events: [], wipTimeline: [] };
+        }
+        const startMs = new Date(ev.start_time).getTime();
+        const finishMs = new Date(ev.finish_time).getTime();
+        const dur = Number(ev.duration_sec) || ((finishMs - startMs) / 1000);
+        store.runs[rKey].events.push({
+          product_id: ev.product_id || '-',
+          station_id: ev.station_id,
+          start_time: ev.start_time,
+          finish_time: ev.finish_time,
+          startMs,
+          finishMs,
+          duration_sec: dur,
+          wip_before_start: Number(ev.wip_before_start || 0),
+          wip_after_finish: Number(ev.wip_after_finish || 0),
+          status: ev.status || 'COMPLETED'
+        });
+      });
+
+      if (Array.isArray(data.ta5_wip_timeline)) {
+        data.ta5_wip_timeline.forEach(w => {
+          const rKey = w.flow_key || runMap[w.run_id];
+          if (rKey && store.runs[rKey]) store.runs[rKey].wipTimeline.push(w);
+        });
+      }
+    }
+
+    function ingestCsvFile(csvText) {
+      const lines = csvText.split(/\r?\n/).filter(l => l.trim() !== '');
+      if (lines.length < 2) throw new Error('CSV 內容為空');
+      const parseRow = line => {
+        const out = [];
+        let cur = '', inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') inQ = !inQ;
+          else if (ch === ',' && !inQ) { out.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        out.push(cur.trim());
+        return out;
+      };
+      const headers = parseRow(lines[0]).map(h => h.toLowerCase());
+      const idxGroup = headers.indexOf('group_id');
+      const idxRound = headers.indexOf('round_flow_id');
+      const idxProd = headers.indexOf('product_id');
+      const idxSt = headers.indexOf('station_id');
+      const idxStart = headers.indexOf('start_time');
+      const idxFinish = headers.indexOf('finish_time');
+      const idxDur = headers.indexOf('duration_sec');
+      const idxWipBefore = headers.indexOf('wip_before_start');
+      const idxWipAfter = headers.indexOf('wip_after_finish');
+
+      let detectedGroup = 'CSV';
+      for (let i = 1; i < lines.length; i++) {
+        const cols = parseRow(lines[i]);
+        const stId = cols[idxSt] || '';
+        const sStr = cols[idxStart] || '';
+        const fStr = cols[idxFinish] || '';
+        if (!stId.startsWith('ST') || !sStr || !fStr) continue;
+        if (idxGroup >= 0 && cols[idxGroup]) detectedGroup = cols[idxGroup];
+        const rKey = (idxRound >= 0 && cols[idxRound]) ? cols[idxRound] : `${detectedGroup}-T1`;
+        if (!store.runs[rKey]) {
+          store.runs[rKey] = { runKey: rKey, groupId: rKey.split('-')[0] || detectedGroup, roundLabel: rKey, events: [], wipTimeline: [] };
+        }
+        const startMs = new Date(sStr).getTime();
+        const finishMs = new Date(fStr).getTime();
+        const dur = idxDur >= 0 && cols[idxDur] !== '' ? parseFloat(cols[idxDur]) : (finishMs - startMs) / 1000;
+        store.runs[rKey].events.push({
+          product_id: idxProd >= 0 ? cols[idxProd] : '-',
+          station_id: stId,
+          start_time: sStr,
+          finish_time: fStr,
+          startMs,
+          finishMs,
+          duration_sec: isNaN(dur) ? 0 : dur,
+          wip_before_start: idxWipBefore >= 0 ? parseFloat(cols[idxWipBefore] || '0') : 0,
+          wip_after_finish: idxWipAfter >= 0 ? parseFloat(cols[idxWipAfter] || '0') : 0,
+          status: 'COMPLETED'
+        });
+      }
+    }
+
+    // ================= 核心指標計算 (嚴格對齊 Model AB v1.5 公式) =================
+    function computeRunMetrics(runObj, targetN) {
+      const validEvents = runObj.events.filter(e => !isNaN(e.startMs) && !isNaN(e.finishMs) && e.finishMs >= e.startMs);
+      if (validEvents.length === 0) return null;
+
+      const tStartLine = Math.min(...validEvents.map(e => e.startMs));
+      const tEndLine = Math.max(...validEvents.map(e => e.finishMs));
+      const totalActualSec = (tEndLine - tStartLine) / 1000;
+
+      const byStation = {};
+      validEvents.forEach(e => {
+        if (!byStation[e.station_id]) byStation[e.station_id] = [];
+        byStation[e.station_id].push(e);
+      });
+
+      const stationIds = Object.keys(byStation).sort((a, b) => {
+        const na = parseInt(a.replace(/\D/g, '')) || 0;
+        const nb = parseInt(b.replace(/\D/g, '')) || 0;
+        return na - nb;
+      });
+
+      const terminalStationId = stationIds[stationIds.length - 1];
+      const terminalEvents = [...byStation[terminalStationId]].sort((a, b) => a.finishMs - b.finishMs);
+
+      const uniqueTerminalProducts = [];
+      const seenProd = new Set();
+      terminalEvents.forEach(ev => {
+        if (!seenProd.has(ev.product_id)) {
+          seenProd.add(ev.product_id);
+          uniqueTerminalProducts.push(ev);
+        }
+      });
+
+      const completedCount = uniqueTerminalProducts.length;
+
+      let targetTimeSec = null;
+      if (completedCount >= targetN && targetN >= 1) {
+        const nthFinishMs = uniqueTerminalProducts[targetN - 1].finishMs;
+        targetTimeSec = (nthFinishMs - tStartLine) / 1000;
+      }
+
+      let ct1 = null;
+      if (completedCount >= 2) {
+        const firstFinishMs = uniqueTerminalProducts[0].finishMs;
+        const lastFinishMs = uniqueTerminalProducts[completedCount - 1].finishMs;
+        ct1 = ((lastFinishMs - firstFinishMs) / 1000) / (completedCount - 1);
+      }
+
+      const ct2 = completedCount > 0 ? totalActualSec / completedCount : null;
+      const throughputHr = (ct1 && ct1 > 0) ? (3600 / ct1) : null;
+
+      let maxWip = 0;
+      if (runObj.wipTimeline && runObj.wipTimeline.length > 0) {
+        runObj.wipTimeline.forEach(w => {
+          maxWip = Math.max(maxWip, Number(w.wip_after || 0), Number(w.wip_before || 0));
+        });
+      } else {
+        validEvents.forEach(e => {
+          if (e.wip_before_start < 9000) maxWip = Math.max(maxWip, e.wip_before_start);
+          if (e.wip_after_finish < 9000) maxWip = Math.max(maxWip, e.wip_after_finish);
+        });
+      }
+
+      const stationsDetail = stationIds.map(stId => {
+        const list = [...byStation[stId]].sort((a, b) => a.startMs - b.startMs);
+        const durations = list.map(x => x.duration_sec);
+        const totalProc = durations.reduce((a, b) => a + b, 0);
+        const avgProc = totalProc / list.length;
+        const minProc = Math.min(...durations);
+        const maxProc = Math.max(...durations);
+        const variance = durations.reduce((acc, v) => acc + Math.pow(v - avgProc, 2), 0) / list.length;
+        const stdProc = Math.sqrt(variance);
+
+        const preFirstNonProc = Math.max(0, (list[0].startMs - tStartLine) / 1000);
+        let interGapNonProc = 0;
+        for (let i = 1; i < list.length; i++) {
+          const gap = (list[i].startMs - list[i - 1].finishMs) / 1000;
+          if (gap > 0 && gap < 600) interGapNonProc += gap;
+        }
+        const totalNonProc = preFirstNonProc + interGapNonProc;
+        const postLastSec = Math.max(0, (tEndLine - list[list.length - 1].finishMs) / 1000);
+        const denom = totalProc + totalNonProc;
+        const procRatio = denom > 0 ? (totalProc / denom) * 100 : 0;
+        const nonProcRatio = denom > 0 ? (totalNonProc / denom) * 100 : 0;
+
+        return {
+          id: stId,
+          count: list.length,
+          durations,
+          avgProc,
+          minProc,
+          maxProc,
+          stdProc,
+          totalProc,
+          preFirstNonProc,
+          interGapNonProc,
+          totalNonProc,
+          postLastSec,
+          procRatio,
+          nonProcRatio
+        };
+      });
+
+      const avgStationProc = stationsDetail.reduce((s, x) => s + x.totalProc, 0) / stationsDetail.length;
+      const avgStationNonProc = stationsDetail.reduce((s, x) => s + x.totalNonProc, 0) / stationsDetail.length;
+      const avgStationProcRatio = stationsDetail.reduce((s, x) => s + x.procRatio, 0) / stationsDetail.length;
+      const avgStationNonProcRatio = stationsDetail.reduce((s, x) => s + x.nonProcRatio, 0) / stationsDetail.length;
+
+      let bottleneck = stationsDetail[0];
+      stationsDetail.forEach(s => {
+        if (s.avgProc > bottleneck.avgProc) bottleneck = s;
+      });
+
+      return {
+        runKey: runObj.runKey,
+        groupId: runObj.groupId,
+        completedCount,
+        terminalStationId,
+        totalActualSec,
+        targetTimeSec,
+        ct1,
+        ct2,
+        throughputHr,
+        maxWip,
+        validStationCount: stationsDetail.length,
+        totalStationCount: stationIds.length,
+        avgStationProc,
+        avgStationNonProc,
+        avgStationProcRatio,
+        avgStationNonProcRatio,
+        bottleneckId: bottleneck.id,
+        bottleneckAvgSec: bottleneck.avgProc,
+        stationsDetail
+      };
+    }
+
+    function recomputeAll() {
+      const targetN = parseInt(document.getElementById('target-units-input').value) || 7;
+      const runKeys = Object.keys(store.runs).sort();
+      runKeys.forEach(k => {
+        store.runs[k].metrics = computeRunMetrics(store.runs[k], targetN);
+      });
+
+      if (!store.activeRunKey || !store.runs[store.activeRunKey]) {
+        store.activeRunKey = runKeys[0] || null;
+      }
+
+      renderRunDropdown();
+      initWhatIfScenarios();
+      renderModule1();
+      renderModule2();
+      renderModule3();
+      renderModule4();
+      renderModule6();
+      renderModule7();
+      renderModule8();
+    }
+
+    function renderRunDropdown() {
+      const keys = Object.keys(store.runs).sort();
+      const sel = document.getElementById('run-select-dropdown');
+      if (keys.length === 0) {
+        sel.innerHTML = '<option value="">尚無資料</option>';
+        return;
+      }
+      sel.innerHTML = keys.map(k => {
+        const m = store.runs[k].metrics;
+        const cnt = m ? m.completedCount : 0;
+        const stCnt = m ? m.totalStationCount : 0;
+        return `<option value="${k}" ${k === store.activeRunKey ? 'selected' : ''}>${k}（${stCnt}站 / 成品 ${cnt} 件）</option>`;
+      }).join('');
+
+      const activeM = store.runs[store.activeRunKey]?.metrics;
+      document.getElementById('run-quick-info').textContent = activeM
+        ? `｜ 終點站：${activeM.terminalStationId} ｜ CT①：${activeM.ct1 ? activeM.ct1.toFixed(2) + 's' : '—'}`
+        : '';
+    }
+
+    function selectActiveRun(runKey) {
+      store.activeRunKey = runKey;
+      renderRunDropdown();
+      initWhatIfScenarios();
+      renderModule1();
+      renderModule3();
+      renderModule4();
+      renderModule6();
+      renderModule7();
+    }
+
+    // ================= 模組 1 渲染：生產戰情 =================
+    function renderModule1() {
+      const run = store.runs[store.activeRunKey];
+      if (!run || !run.metrics) return;
+      const m = run.metrics;
+
+      document.getElementById('m1-run-meta').textContent =
+        `場次：${m.runKey} ｜ 終點站：${m.terminalStationId} ｜ 實際總時間：${m.totalActualSec.toFixed(2)} 秒`;
+
+      const kpis = [
+        { title: '完成品總數', val: `${m.completedCount} 件`, sub: `終點站 ${m.terminalStationId}`, cls: 'text-slate-900' },
+        { title: '瓶頸工作站', val: m.bottleneckId, sub: `平均 ${m.bottleneckAvgSec.toFixed(2)} 秒/件`, cls: 'text-rose-600' },
+        { title: '整線 CT① (穩定節拍)', val: m.ct1 ? `${m.ct1.toFixed(2)} 秒` : '—', sub: '首末成品差 ÷ (N-1)', cls: 'text-blue-700' },
+        { title: '整線 CT② (含暖機)', val: m.ct2 ? `${m.ct2.toFixed(2)} 秒` : '—', sub: '實際總時間 ÷ 成品數', cls: 'text-slate-700' },
+        { title: '即時產出率', val: m.throughputHr ? `${m.throughputHr.toFixed(2)}` : '—', sub: '件 / 小時 (3600 ÷ CT①)', cls: 'text-emerald-600' }
+      ];
+
+      document.getElementById('m1-kpi-cards').innerHTML = kpis.map(k => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+          <div class="text-xs text-slate-500 font-medium">${k.title}</div>
+          <div class="text-xl sm:text-2xl font-bold ${k.cls} mt-1">${k.val}</div>
+          <div class="text-xs text-slate-400 mt-1">${k.sub}</div>
+        </div>
+      `).join('');
+
+      document.getElementById('m1-topology').innerHTML = m.stationsDetail.map((st, idx) => {
+        const isBn = st.id === m.bottleneckId;
+        const bufHtml = idx < m.stationsDetail.length - 1 ? `
+          <div class="flex flex-col items-center px-1 shrink-0">
+            <span class="text-xs text-slate-400">→</span>
+            <div class="px-2.5 py-1 rounded border border-dashed border-amber-400 bg-amber-50 text-amber-800 text-[11px] font-semibold">
+              Buffer ${idx + 1}
+            </div>
+            <span class="text-xs text-slate-400">→</span>
+          </div>
+        ` : '';
+        return `
+          <div class="min-w-[140px] p-3.5 rounded-xl border-2 shrink-0 ${
+            isBn ? 'bg-rose-50 border-rose-500 text-rose-950' : 'bg-emerald-50 border-emerald-500 text-emerald-950'
+          }">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm">${st.id}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${isBn ? 'bg-rose-600 text-white' : 'bg-emerald-200 text-emerald-900'}">
+                ${isBn ? '瓶頸' : '正常'}
+              </span>
+            </div>
+            <div class="text-xs font-semibold mt-2">平均 ${st.avgProc.toFixed(2)} 秒</div>
+            <div class="text-[11px] opacity-75">已完工 ${st.count} 件</div>
+          </div>
+          ${bufHtml}
+        `;
+      }).join('');
+
+      document.getElementById('m1-station-tbody').innerHTML = m.stationsDetail.map(st => {
+        const isBn = st.id === m.bottleneckId;
+        return `
+          <tr class="${isBn ? 'bg-rose-50/50' : 'hover:bg-slate-50'}">
+            <td class="py-2.5 px-3 font-bold">${st.id}</td>
+            <td class="py-2.5 px-3">${st.count} 件</td>
+            <td class="py-2.5 px-3 font-semibold ${isBn ? 'text-rose-600' : ''}">${st.avgProc.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-slate-500">${st.minProc.toFixed(2)} / ${st.maxProc.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-slate-500">${st.stdProc.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-emerald-700 font-medium">${st.totalProc.toFixed(2)}</td>
+            <td class="py-2.5 px-3">${isBn ? '<span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-xs font-bold">瓶頸工站</span>' : '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-xs">順暢</span>'}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ================= 模組 2 渲染：跨組生產績效 =================
+    function renderModule2() {
+      const mode = document.getElementById('m2-group-mode').value;
+      const allMetrics = Object.values(store.runs).map(r => r.metrics).filter(Boolean);
+      if (allMetrics.length === 0) return;
+
+      let rows = [];
+      if (mode === 'run') {
+        rows = allMetrics.map(m => ({
+          label: m.runKey,
+          completedCount: m.completedCount,
+          terminalStationId: m.terminalStationId,
+          totalActualSec: m.totalActualSec,
+          targetTimeSec: m.targetTimeSec,
+          ct1: m.ct1,
+          ct2: m.ct2,
+          throughputHr: m.throughputHr,
+          maxWip: m.maxWip,
+          validStationCount: m.validStationCount,
+          totalStationCount: m.totalStationCount,
+          avgStationProc: m.avgStationProc,
+          avgStationNonProc: m.avgStationNonProc,
+          avgStationProcRatio: m.avgStationProcRatio,
+          avgStationNonProcRatio: m.avgStationNonProcRatio
+        }));
+      } else {
+        const byGroup = {};
+        allMetrics.forEach(m => {
+          if (!byGroup[m.groupId]) byGroup[m.groupId] = [];
+          byGroup[m.groupId].push(m);
+        });
+        rows = Object.keys(byGroup).sort().map(gId => {
+          const list = byGroup[gId];
+          const avgOf = fn => {
+            const vals = list.map(fn).filter(v => v !== null && v !== undefined && !isNaN(v));
+            return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+          };
+          return {
+            label: gId,
+            completedCount: list.reduce((s, x) => s + x.completedCount, 0),
+            terminalStationId: list[0].terminalStationId,
+            totalActualSec: avgOf(x => x.totalActualSec),
+            targetTimeSec: avgOf(x => x.targetTimeSec),
+            ct1: avgOf(x => x.ct1),
+            ct2: avgOf(x => x.ct2),
+            throughputHr: avgOf(x => x.throughputHr),
+            maxWip: Math.max(...list.map(x => x.maxWip)),
+            validStationCount: Math.round(avgOf(x => x.validStationCount)),
+            totalStationCount: Math.round(avgOf(x => x.totalStationCount)),
+            avgStationProc: avgOf(x => x.avgStationProc),
+            avgStationNonProc: avgOf(x => x.avgStationNonProc),
+            avgStationProcRatio: avgOf(x => x.avgStationProcRatio),
+            avgStationNonProcRatio: avgOf(x => x.avgStationNonProcRatio)
+          };
+        });
+      }
+
+      const rankedTargets = rows
+        .filter(r => r.targetTimeSec !== null)
+        .sort((a, b) => a.targetTimeSec - b.targetTimeSec);
+      rows.forEach(r => {
+        const idx = rankedTargets.findIndex(x => x.label === r.label);
+        r.rank = idx >= 0 ? idx + 1 : '—';
+      });
+
+      const meanValid = fn => {
+        const vals = rows.map(fn).filter(v => v !== null && v !== undefined && !isNaN(v));
+        return vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      };
+      const totalRow = {
+        label: '整體統計',
+        completedCount: rows.reduce((s, r) => s + r.completedCount, 0),
+        totalActualSec: meanValid(r => r.totalActualSec),
+        targetTimeSec: meanValid(r => r.targetTimeSec),
+        rank: '—',
+        ct1: meanValid(r => r.ct1),
+        ct2: meanValid(r => r.ct2),
+        throughputHr: meanValid(r => r.throughputHr),
+        maxWip: Math.max(...rows.map(r => r.maxWip), 0),
+        validStationCount: Math.round(meanValid(r => r.validStationCount) || 0),
+        totalStationCount: Math.round(meanValid(r => r.totalStationCount) || 0),
+        avgStationProc: meanValid(r => r.avgStationProc),
+        avgStationNonProc: meanValid(r => r.avgStationNonProc),
+        avgStationProcRatio: meanValid(r => r.avgStationProcRatio),
+        avgStationNonProcRatio: meanValid(r => r.avgStationNonProcRatio)
+      };
+
+      const fmt = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toFixed(2);
+
+      document.getElementById('m2-line-perf-tbody').innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-3 font-bold text-slate-800">${r.label}</td>
+          <td class="py-3 px-3 text-slate-700">${r.completedCount} 件 (${r.terminalStationId})</td>
+          <td class="py-3 px-3">${fmt(r.totalActualSec)}</td>
+          <td class="py-3 px-3">${fmt(r.targetTimeSec)}</td>
+          <td class="py-3 px-3 font-semibold text-blue-700">${r.rank}</td>
+          <td class="py-3 px-3 font-semibold">${fmt(r.ct1)}</td>
+          <td class="py-3 px-3">${fmt(r.ct2)}</td>
+          <td class="py-3 px-3 font-semibold text-emerald-700">${fmt(r.throughputHr)}</td>
+          <td class="py-3 px-3">${r.maxWip} 件</td>
+        </tr>
+      `).join('') + `
+        <tr class="summary-row border-t-2 border-slate-300 text-slate-900">
+          <td class="py-3 px-3">${totalRow.label}</td>
+          <td class="py-3 px-3">${totalRow.completedCount} 件 (合計)</td>
+          <td class="py-3 px-3">${fmt(totalRow.totalActualSec)}</td>
+          <td class="py-3 px-3">${fmt(totalRow.targetTimeSec)}</td>
+          <td class="py-3 px-3">—</td>
+          <td class="py-3 px-3">${fmt(totalRow.ct1)}</td>
+          <td class="py-3 px-3">${fmt(totalRow.ct2)}</td>
+          <td class="py-3 px-3 text-emerald-800">${fmt(totalRow.throughputHr)}</td>
+          <td class="py-3 px-3">${totalRow.maxWip} 件</td>
+        </tr>
+      `;
+
+      document.getElementById('m2-station-perf-tbody').innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-3 font-bold text-slate-800">${r.label}</td>
+          <td class="py-3 px-3">${r.validStationCount} / ${r.totalStationCount}</td>
+          <td class="py-3 px-3 font-semibold">${fmt(r.avgStationProc)}</td>
+          <td class="py-3 px-3">${fmt(r.avgStationNonProc)}</td>
+          <td class="py-3 px-3 font-semibold text-emerald-700">${r.avgStationProcRatio !== null ? r.avgStationProcRatio.toFixed(2) + '%' : '—'}</td>
+          <td class="py-3 px-3 text-slate-600">${r.avgStationNonProcRatio !== null ? r.avgStationNonProcRatio.toFixed(2) + '%' : '—'}</td>
+        </tr>
+      `).join('') + `
+        <tr class="summary-row border-t-2 border-slate-300 text-slate-900">
+          <td class="py-3 px-3">${totalRow.label}</td>
+          <td class="py-3 px-3">${totalRow.validStationCount} / ${totalRow.totalStationCount}</td>
+          <td class="py-3 px-3">${fmt(totalRow.avgStationProc)}</td>
+          <td class="py-3 px-3">${fmt(totalRow.avgStationNonProc)}</td>
+          <td class="py-3 px-3 text-emerald-800">${totalRow.avgStationProcRatio !== null ? totalRow.avgStationProcRatio.toFixed(2) + '%' : '—'}</td>
+          <td class="py-3 px-3">${totalRow.avgStationNonProcRatio !== null ? totalRow.avgStationNonProcRatio.toFixed(2) + '%' : '—'}</td>
+        </tr>
+      `;
+    }
+
+    // ================= 模組 3 渲染：WIP / 流程 =================
+    function renderModule3() {
+      const run = store.runs[store.activeRunKey];
+      if (!run || !run.metrics) return;
+      const m = run.metrics;
+
+      const bufferStats = {};
+      if (run.wipTimeline && run.wipTimeline.length > 0) {
+        run.wipTimeline.forEach(w => {
+          const key = w.buffer_key || `${w.from_station}_${w.to_station}`;
+          if (!bufferStats[key]) bufferStats[key] = { key, maxWip: 0, events: 0 };
+          bufferStats[key].maxWip = Math.max(bufferStats[key].maxWip, Number(w.wip_after || 0));
+          bufferStats[key].events++;
+        });
+      } else {
+        for (let i = 0; i < m.stationsDetail.length - 1; i++) {
+          const k = `${m.stationsDetail[i].id}_${m.stationsDetail[i + 1].id}`;
+          bufferStats[k] = { key: k, maxWip: m.maxWip, events: m.completedCount };
+        }
+      }
+
+      document.getElementById('m3-buffer-cards').innerHTML = Object.values(bufferStats).map(b => `
+        <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/60">
+          <div class="text-xs font-bold text-amber-800">緩衝區：${b.key}</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">WIP 峰值：${b.maxWip} 件</div>
+          <div class="text-xs text-slate-500 mt-1">觀測進出紀錄：${b.events} 筆</div>
+        </div>
+      `).join('');
+
+      const rows = (run.wipTimeline && run.wipTimeline.length > 0)
+        ? run.wipTimeline.map(w => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 text-slate-500">${(w.event_time || '').split('T')[1]?.replace('+00:00', '') || w.event_time}</td>
+            <td class="py-2 px-3 font-bold text-amber-700">${w.buffer_key}</td>
+            <td class="py-2 px-3">${w.product_id}</td>
+            <td class="py-2 px-3"><span class="px-1.5 py-0.5 rounded text-[11px] ${w.event_type === 'PUSH' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}">${w.event_type}</span></td>
+            <td class="py-2 px-3">${w.wip_before}</td>
+            <td class="py-2 px-3 font-bold">${w.wip_after}</td>
+          </tr>
+        `).join('')
+        : run.events.map(ev => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 text-slate-500">${(ev.start_time || '').split('T')[1]?.replace('+00:00', '') || ev.start_time}</td>
+            <td class="py-2 px-3 font-bold text-slate-700">${ev.station_id}</td>
+            <td class="py-2 px-3">${ev.product_id}</td>
+            <td class="py-2 px-3">PROCESS</td>
+            <td class="py-2 px-3">${ev.wip_before_start === 9999 ? '∞' : ev.wip_before_start}</td>
+            <td class="py-2 px-3 font-bold">${ev.wip_after_finish}</td>
+          </tr>
+        `).join('');
+      document.getElementById('m3-wip-tbody').innerHTML = rows;
+    }
+
+    // ================= 模組 4 渲染：產線統計 =================
+    function renderModule4() {
+      const run = store.runs[store.activeRunKey];
+      if (!run || !run.metrics) return;
+      const m = run.metrics;
+      const obs = m.totalActualSec || 1;
+
+      document.getElementById('m4-time-bars').innerHTML = m.stationsDetail.map(st => {
+        const pPre = (st.preFirstNonProc / obs) * 100;
+        const pProc = (st.totalProc / obs) * 100;
+        const pGap = (st.interGapNonProc / obs) * 100;
+        const pPost = (st.postLastSec / obs) * 100;
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span>${st.id}</span>
+              <span class="text-slate-500 font-normal">加工 ${st.totalProc.toFixed(1)}s ｜ 非加工 ${st.totalNonProc.toFixed(1)}s</span>
+            </div>
+            <div class="w-full h-5 bg-slate-100 rounded overflow-hidden flex text-[10px] text-white font-bold">
+              <div style="width:${pPre}%" class="bg-slate-400 flex items-center justify-center">${pPre > 8 ? st.preFirstNonProc.toFixed(1) : ''}</div>
+              <div style="width:${pProc}%" class="bg-emerald-500 flex items-center justify-center">${pProc > 8 ? st.totalProc.toFixed(1) : ''}</div>
+              <div style="width:${pGap}%" class="bg-amber-500 flex items-center justify-center">${pGap > 8 ? st.interGapNonProc.toFixed(1) : ''}</div>
+              <div style="width:${pPost}%" class="bg-slate-600 flex items-center justify-center">${pPost > 8 ? st.postLastSec.toFixed(1) : ''}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('m4-ratio-bars').innerHTML = m.stationsDetail.map(st => `
+        <div>
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span>${st.id}</span>
+            <span><span class="text-emerald-600">加工 ${st.procRatio.toFixed(2)}%</span> / <span class="text-slate-500">非加工 ${st.nonProcRatio.toFixed(2)}%</span></span>
+          </div>
+          <div class="w-full h-5 bg-slate-200 rounded overflow-hidden flex text-[10px] font-bold">
+            <div style="width:${st.procRatio}%" class="bg-emerald-500 text-white flex items-center justify-center">${st.procRatio > 12 ? st.procRatio.toFixed(1) + '%' : ''}</div>
+            <div style="width:${st.nonProcRatio}%" class="bg-slate-300 text-slate-700 flex items-center justify-center">${st.nonProcRatio > 12 ? st.nonProcRatio.toFixed(1) + '%' : ''}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ================= 模組 5 渲染：經驗分布模擬 =================
+    function runEmpiricalSimulation() {
+      const run = store.runs[store.activeRunKey];
+      if (!run || !run.metrics) return;
+      const stations = run.metrics.stationsDetail;
+      const trials = parseInt(document.getElementById('m5-trials').value) || 500;
+      const batchSize = parseInt(document.getElementById('m5-batch-size').value) || 10;
+
+      const simTotalTimes = [];
+      const simCt1List = [];
+
+      for (let t = 0; t < trials; t++) {
+        const finishTimes = Array.from({ length: stations.length }, () => Array(batchSize).fill(0));
+        for (let s = 0; s < stations.length; s++) {
+          const samples = stations[s].durations;
+          for (let p = 0; p < batchSize; p++) {
+            const rndDur = samples[Math.floor(Math.random() * samples.length)];
+            const prevStFinish = s > 0 ? finishTimes[s - 1][p] : 0;
+            const prevUnitFinish = p > 0 ? finishTimes[s][p - 1] : 0;
+            finishTimes[s][p] = Math.max(prevStFinish, prevUnitFinish) + rndDur;
+          }
+        }
+        const lastSt = finishTimes[stations.length - 1];
+        simTotalTimes.push(lastSt[batchSize - 1]);
+        if (batchSize >= 2) {
+          simCt1List.push((lastSt[batchSize - 1] - lastSt[0]) / (batchSize - 1));
+        }
+      }
+
+      simTotalTimes.sort((a, b) => a - b);
+      const meanT = simTotalTimes.reduce((a, b) => a + b, 0) / trials;
+      const p10T = simTotalTimes[Math.floor(trials * 0.1)];
+      const p50T = simTotalTimes[Math.floor(trials * 0.5)];
+      const p90T = simTotalTimes[Math.floor(trials * 0.9)];
+      const meanCt1 = simCt1List.length > 0 ? simCt1List.reduce((a, b) => a + b, 0) / simCt1List.length : 0;
+      const estThroughput = meanCt1 > 0 ? (3600 / meanCt1) : 0;
+
+      document.getElementById('m5-results-area').innerHTML = `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-500">模擬平均完工時間 (${batchSize}件)</div>
+            <div class="text-xl font-bold text-slate-900 mt-1">${meanT.toFixed(2)} 秒</div>
+            <div class="text-xs text-slate-400 mt-1">P50 中位數：${p50T.toFixed(2)} 秒</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-500">90% 信賴區間 (P10 ~ P90)</div>
+            <div class="text-lg font-bold text-blue-700 mt-1">${p10T.toFixed(1)}s ~ ${p90T.toFixed(1)}s</div>
+            <div class="text-xs text-slate-400 mt-1">包含作業員隨機波動</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-500">模擬平均整線 CT①</div>
+            <div class="text-xl font-bold text-emerald-700 mt-1">${meanCt1.toFixed(2)} 秒/件</div>
+            <div class="text-xs text-slate-400 mt-1">穩定階段節拍期望值</div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="text-xs text-slate-500">模擬預期產出率</div>
+            <div class="text-xl font-bold text-amber-600 mt-1">${estThroughput.toFixed(2)} 件/hr</div>
+            <div class="text-xs text-slate-400 mt-1">共執行 ${trials} 批次抽樣</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ================= 模組 6 & 7 渲染：變異與緩衝 (What-if) =================
+    function initWhatIfScenarios() {
+      const run = store.runs[store.activeRunKey];
+      if (!run || !run.metrics) return;
+      const baseSt = run.metrics.stationsDetail.map((s, idx) => ({
+        id: s.id,
+        machines: 1,
+        avgCycleSec: Number(s.avgProc.toFixed(2)),
+        bufferAfter: idx === run.metrics.stationsDetail.length - 1 ? 0 : Math.max(2, run.metrics.maxWip)
+      }));
+
+      let bnIdx = 0;
+      baseSt.forEach((s, i) => { if (s.avgCycleSec > baseSt[bnIdx].avgCycleSec) bnIdx = i; });
+      const avgAll = baseSt.reduce((sum, s) => sum + s.avgCycleSec, 0) / baseSt.length;
+
+      store.scenarios = [
+        {
+          name: '基準模型 (Baseline)',
+          strategy: '現況實測參數',
+          desc: `鎖定「${run.runKey}」實測各站平均工時與緩衝上限。`,
+          stations: baseSt.map(s => ({ ...s }))
+        },
+        {
+          name: '改善情境 1：緩衝區優化 (Buffer=5)',
+          strategy: '存貨管理 (減少缺料/阻塞)',
+          desc: '站間預留 5 件緩衝庫存，吸收隨機變異，降低下游缺料等待。',
+          stations: baseSt.map((s, i) => ({ ...s, bufferAfter: i === baseSt.length - 1 ? 0 : 5 }))
+        },
+        {
+          name: `改善情境 2：瓶頸站 (${baseSt[bnIdx].id}) 雙人平行支援`,
+          strategy: '資源配置 (平行設備/人力)',
+          desc: `針對瓶頸站 ${baseSt[bnIdx].id} 增援 1 人（平行作業=2），有效節拍減半。`,
+          stations: baseSt.map((s, i) => i === bnIdx ? { ...s, machines: 2 } : { ...s })
+        },
+        {
+          name: '改善情境 3：生產線平衡 (Line Balancing)',
+          strategy: '作業元素重分配',
+          desc: '將瓶頸站部分組裝動作拆分移轉至較快工站，拉齊各站節拍。',
+          stations: baseSt.map(s => ({ ...s, avgCycleSec: Number((s.avgCycleSec * 0.45 + avgAll * 0.55).toFixed(2)) }))
+        }
+      ];
+      store.activeScenarioIdx = 0;
+      store.savedLogs = [...store.scenarios];
+    }
+
+    function calcScenarioMetrics(stations) {
+      const loads = stations.map(s => ({ ...s, effCt: s.avgCycleSec / s.machines }));
+      let bn = loads[0];
+      loads.forEach(s => { if (s.effCt > bn.effCt) bn = s; });
+      const ct = bn.effCt;
+      const sumEff = loads.reduce((a, b) => a + b.effCt, 0);
+      const balance = ct > 0 ? (sumEff / (loads.length * ct)) * 100 : 0;
+      const totalBuf = stations.reduce((s, x, i) => i < stations.length - 1 ? s + x.bufferAfter : s, 0);
+      const avgBuf = stations.length > 1 ? totalBuf / (stations.length - 1) : 0;
+      const bufFactor = Math.min(1.0, 0.88 + Math.min(avgBuf, 6) * 0.02);
+      const throughput = ct > 0 ? (3600 / ct) * bufFactor : 0;
+      return { bnId: bn.id, ct, balance, totalBuf, throughput, loads };
+    }
+
+    function renderModule6() {
+      if (store.scenarios.length === 0) return;
+      document.getElementById('m6-scenario-pills').innerHTML = store.scenarios.map((sc, i) => `
+        <button onclick="selectWhatIfScenario(${i})" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+          i === store.activeScenarioIdx ? 'bg-[#3b5998] text-white border-[#3b5998]' : 'bg-white text-slate-700 border-blue-200 hover:bg-blue-100'
+        }">
+          ${sc.name.split('：')[0]}
+        </button>
+      `).join('');
+
+      const sc = store.scenarios[store.activeScenarioIdx];
+      document.getElementById('m6-sc-title').textContent = sc.name;
+      document.getElementById('m6-sc-desc').textContent = sc.desc;
+
+      document.getElementById('m6-controls').innerHTML = sc.stations.map((st, idx) => `
+        <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-sm text-slate-800">${st.id}</span>
+            <div class="flex items-center space-x-3">
+              <label>平行機台/人力:
+                <select onchange="updateWhatIfParam(${idx}, 'machines', this.value)" class="border border-slate-300 rounded px-1.5 py-0.5 bg-white font-bold">
+                  <option value="1" ${st.machines === 1 ? 'selected' : ''}>1</option>
+                  <option value="2" ${st.machines === 2 ? 'selected' : ''}>2</option>
+                  <option value="3" ${st.machines === 3 ? 'selected' : ''}>3</option>
+                </select>
+              </label>
+              ${idx < sc.stations.length - 1 ? `
+                <label>站後 Buffer:
+                  <input type="number" min="0" max="20" value="${st.bufferAfter}" onchange="updateWhatIfParam(${idx}, 'bufferAfter', this.value)" class="w-12 border border-slate-300 rounded px-1.5 py-0.5 bg-white font-bold text-center" />
+                </label>
+              ` : '<span class="text-slate-400">(終點站)</span>'}
+            </div>
+          </div>
+          <div class="flex items-center space-x-3 text-xs">
+            <span class="text-slate-500">單件作業秒數:</span>
+            <input type="range" min="1" max="25" step="0.1" value="${st.avgCycleSec}" oninput="updateWhatIfParam(${idx}, 'avgCycleSec', this.value)" class="flex-1" />
+            <span id="m6-val-${idx}" class="font-bold text-blue-700 w-14 text-right">${st.avgCycleSec.toFixed(1)}s</span>
+          </div>
+        </div>
+      `).join('');
+
+      updateWhatIfDashboard();
+    }
+
+    function selectWhatIfScenario(i) {
+      store.activeScenarioIdx = i;
+      renderModule6();
+    }
+
+    function updateWhatIfParam(stIdx, key, val) {
+      const sc = store.scenarios[store.activeScenarioIdx];
+      sc.stations[stIdx][key] = parseFloat(val);
+      if (key === 'avgCycleSec') {
+        const el = document.getElementById(`m6-val-${stIdx}`);
+        if (el) el.textContent = `${parseFloat(val).toFixed(1)}s`;
+      }
+      updateWhatIfDashboard();
+      renderModule7();
+    }
+
+    function updateWhatIfDashboard() {
+      const baseM = calcScenarioMetrics(store.scenarios[0].stations);
+      const curM = calcScenarioMetrics(store.scenarios[store.activeScenarioIdx].stations);
+      const gain = baseM.throughput > 0 ? (((curM.throughput - baseM.throughput) / baseM.throughput) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('m6-bn-badge').textContent = `瓶頸：${curM.bnId} (${curM.ct.toFixed(2)}s)`;
+      document.getElementById('m6-ct').textContent = `${curM.ct.toFixed(2)} 秒`;
+      document.getElementById('m6-bal').textContent = `${curM.balance.toFixed(1)} %`;
+      document.getElementById('m6-th').textContent = `${curM.throughput.toFixed(1)} 件/hr`;
+      document.getElementById('m6-gain').textContent = `${parseFloat(gain) >= 0 ? '+' : ''}${gain} %`;
+
+      const maxEff = Math.max(...curM.loads.map(x => x.effCt), 1);
+      document.getElementById('m6-load-bars').innerHTML = curM.loads.map(s => `
+        <div class="flex items-center space-x-2 text-xs">
+          <span class="w-12 font-semibold ${s.id === curM.bnId ? 'text-rose-400' : 'text-slate-300'}">${s.id}</span>
+          <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+            <div style="width:${(s.effCt / maxEff) * 100}%" class="h-full ${s.id === curM.bnId ? 'bg-rose-500' : 'bg-blue-500'}"></div>
+          </div>
+          <span class="w-12 text-right font-mono">${s.effCt.toFixed(2)}s</span>
+        </div>
+      `).join('');
+
+      document.getElementById('m6-advice').innerHTML =
+        `<strong>IE 診斷：</strong>瓶頸站為 <strong>${curM.bnId}</strong>，平衡率 <strong>${curM.balance.toFixed(1)}%</strong>，較基準產出率變化 <strong>${parseFloat(gain) >= 0 ? '+' : ''}${gain}%</strong>。`;
+    }
+
+    function saveScenarioToLog() {
+      const sc = store.scenarios[store.activeScenarioIdx];
+      store.savedLogs.push({
+        name: `${sc.name} (自訂紀錄 #${store.savedLogs.length + 1})`,
+        strategy: sc.strategy,
+        stations: sc.stations.map(s => ({ ...s }))
+      });
+      renderModule7();
+      showToast('已寫入「7 模擬紀錄 / API」列表！', 'success');
+    }
+
+    function renderModule7() {
+      if (store.savedLogs.length === 0) return;
+      const baseM = calcScenarioMetrics(store.savedLogs[0].stations);
+      document.getElementById('m7-records-tbody').innerHTML = store.savedLogs.map((sc, i) => {
+        const m = calcScenarioMetrics(sc.stations);
+        const diff = i === 0 ? '0.0' : (((m.throughput - baseM.throughput) / baseM.throughput) * 100).toFixed(1);
+        return `
+          <tr class="${i === 0 ? 'bg-slate-50 font-medium' : 'hover:bg-slate-50'}">
+            <td class="py-2.5 px-3 text-left font-bold text-slate-800">${sc.name}</td>
+            <td class="py-2.5 px-3 text-slate-600">${sc.strategy}</td>
+            <td class="py-2.5 px-3 font-semibold text-rose-600">${m.bnId}</td>
+            <td class="py-2.5 px-3 font-bold">${m.ct.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-emerald-700 font-semibold">${m.balance.toFixed(1)}%</td>
+            <td class="py-2.5 px-3">${m.totalBuf} 件</td>
+            <td class="py-2.5 px-3 font-bold text-blue-700">${m.throughput.toFixed(2)}</td>
+            <td class="py-2.5 px-3">${i === 0 ? '基準' : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-xs">${parseFloat(diff) >= 0 ? '+' : ''}${diff}%</span>`}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ================= 模組 8 渲染：資料 / 同步 =================
+    function renderModule8() {
+      const s = store.cloudStats;
+      document.getElementById('m8-sync-summary').innerHTML = `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="text-xs text-slate-500">雲端資料庫連線狀態</div>
+          <div class="text-lg font-bold ${s.status === 'connected' ? 'text-emerald-700' : 'text-amber-600'} mt-1">
+            ${s.status === 'connected' ? '已連線 (Supabase REST v1)' : '待同步 / 離線模式'}
+          </div>
+          <div class="text-xs text-slate-500 mt-1">最後同步時間：${s.lastSyncTime || '尚未同步'}</div>
+        </div>
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="text-xs text-slate-500">雲端核心事件與場次</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">${s.runCount} 個場次 / ${s.eventCount} 筆事件</div>
+          <div class="text-xs text-slate-500 mt-1">資料表：event, production_run</div>
+        </div>
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="text-xs text-slate-500">緩衝區與流程拓撲紀錄</div>
+          <div class="text-lg font-bold text-slate-900 mt-1">WIP 歷程 ${s.wipCount} 筆 / 流程 ${s.flowCount} 筆</div>
+          <div class="text-xs text-slate-500 mt-1">資料表：wip_timeline, station_flow, station_wip</div>
+        </div>
+      `;
+    }
+
+    // ================= 分頁切換與匯出 =================
+    function switchModule(num) {
+      for (let i = 1; i <= 8; i++) {
+        const sec = document.getElementById(`module-${i}`);
+        const btn = document.getElementById(`nav-tab-${i}`);
+        if (i === num) {
+          sec.classList.remove('hidden');
+          btn.classList.add('nav-pill-active');
+          btn.classList.remove('nav-pill-inactive');
+        } else {
+          sec.classList.add('hidden');
+          btn.classList.remove('nav-pill-active');
+          btn.classList.add('nav-pill-inactive');
+        }
+      }
+      if (num === 5) runEmpiricalSimulation();
+    }
+
+    function exportSimPyApiJson() {
+      const sc = store.scenarios[store.activeScenarioIdx] || store.scenarios[0];
+      const m = calcScenarioMetrics(sc.stations);
+      const payload = {
+        model_version: 'Model_AB_v1.5_Cloud',
+        source_run: store.activeRunKey,
+        scenario: sc.name,
+        metrics: { bottleneck: m.bnId, cycle_time_sec: Number(m.ct.toFixed(2)), balance_pct: Number(m.balance.toFixed(1)), throughput_per_hr: Number(m.throughput.toFixed(2)) },
+        stations: sc.stations
+      };
+      downloadFile(JSON.stringify(payload, null, 2), `${store.activeRunKey || 'line'}_simpy_api.json`, 'application/json');
+    }
+
+    function exportComparisonTableCsv() {
+      const baseM = calcScenarioMetrics(store.savedLogs[0].stations);
+      const lines = ['模擬方案,IE策略,瓶頸站,整線CT(秒),平衡率(%),總緩衝容量,產出率(件/小時),較基準提升(%)'];
+      store.savedLogs.forEach((sc, i) => {
+        const m = calcScenarioMetrics(sc.stations);
+        const diff = i === 0 ? '0.0' : (((m.throughput - baseM.throughput) / baseM.throughput) * 100).toFixed(1);
+        lines.push([`"${sc.name}"`, `"${sc.strategy}"`, m.bnId, m.ct.toFixed(2), m.balance.toFixed(1), m.totalBuf, m.throughput.toFixed(2), diff].join(','));
+      });
+      downloadFile('\uFEFF' + lines.join('\n'), `${store.activeRunKey || 'line'}_whatif_comparison.csv`, 'text/csv;charset=utf-8;');
+    }
+
+    function downloadFile(content, filename, type) {
+      const blob = new Blob([content], { type });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function showToast(msg, type = 'success') {
+      const banner = document.getElementById('toast-banner');
+      const content = document.getElementById('toast-content');
+      content.className = `rounded-lg px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between shadow-2xs ${
+        type === 'error' ? 'bg-rose-50 text-rose-800 border border-rose-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+      }`;
+      document.getElementById('toast-text').textContent = msg;
+      banner.classList.remove('hidden');
+    }
+
+    // 網頁一載入立即自動連線 Supabase 同步全班資料
+    window.addEventListener('DOMContentLoaded', () => {
+      switchModule(2);
+      syncFromSupabase();
+    });
+  </script>
+</body>
+</html>
