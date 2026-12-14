@@ -1,140 +1,1131 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>實驗資料 JSON 匯出</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model AB v1.5 智慧製造數位雙生整合平台（本機版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    *{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#17283d;font:16px system-ui,sans-serif}main{max-width:850px;margin:auto;padding:32px 18px}h1{margin:0 0 8px}p{color:#52647a}section{background:white;border:1px solid #dce3ec;border-radius:14px;padding:20px;margin:18px 0}.filters{display:flex;gap:14px;flex-wrap:wrap;align-items:end}label{display:grid;gap:7px;flex:1;min-width:130px}select,button{font:inherit;border:1px solid #c5cfdb;border-radius:8px;padding:10px 12px;background:white;color:inherit}button{background:#175c98;color:white;cursor:pointer;border:0}button:disabled{opacity:.5;cursor:default}.file{display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:12px 0;border-bottom:1px solid #e4e9ef}.file div{flex:1;min-width:180px}.file strong{overflow-wrap:anywhere}.file small{display:block;color:#52647a;margin-top:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f7fa;padding:15px;max-height:420px;overflow:auto;font-size:13px}#status{overflow-wrap:anywhere}.group-grid{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.group-grid label{display:flex;align-items:center;gap:8px;flex:none;min-width:0;border:1px solid #c5cfdb;border-radius:8px;padding:10px 14px}.group-grid input{width:18px;height:18px;accent-color:#175c98}.group-actions{display:flex;gap:8px;flex-wrap:wrap}.group-actions button{background:#e5eef7;color:#175c98}
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+    body { font-family: 'Inter', 'Noto Sans TC', sans-serif; background-color: #eef2f6; color: #1e293b; }
+    .nav-pill-active { background-color: #3b5998; color: #ffffff; font-weight: 700; box-shadow: 0 2px 6px rgba(59, 89, 152, 0.35); }
+    .nav-pill-inactive { background-color: #e2e8f0; color: #334155; font-weight: 600; }
+    .nav-pill-inactive:hover { background-color: #cbd5e1; color: #0f172a; }
+    .summary-row { background-color: #eef5db !important; font-weight: 700; }
+    input[type="range"] { accent-color: #3b5998; }
   </style>
 </head>
-<body>
-<main>
-  <h1>實驗資料 JSON 匯出</h1>
-  <p>直接連線 <code>lctsaio365.github.io/Class_B/data.js</code> 讀取雲端資料。</p>
-  <section>
-    <div class="filters">
-      <label>場次<select id="round"><option value="ALL">全部場次</option></select></label>
-      <button id="refresh">重新讀取</button>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部標題與連線列 -->
+  <header class="bg-white border-b border-slate-200 shadow-2xs sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-[#3b5998] text-white flex items-center justify-center font-bold text-sm">AB</div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold text-slate-900">Model AB v1.5 智慧製造數位雙生平台</h1>
+            <span id="cloud-status-badge" class="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+              <span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>連線中...
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">對齊官方 data.js 場次分類規則（TEST / FORMAL）｜本機離線開啟即可同步雲端</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="syncAllData()" id="btn-sync" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-2xs transition">
+          ↻ 重新讀取雲端
+        </button>
+        <input type="file" id="json-file-input" accept=".json" multiple class="hidden" onchange="handleJsonUpload(event)" />
+        <button onclick="document.getElementById('json-file-input').click()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 transition">
+          + 匯入 JSON 檔
+        </button>
+      </div>
     </div>
-    <h3>選擇組別（可複選）</h3>
-    <div class="group-actions">
-      <button id="selectAll" type="button" disabled>全選</button>
-      <button id="clearAll" type="button" disabled>取消全選</button>
+
+    <!-- 8 大模組分頁導航列 -->
+    <div class="bg-slate-100/90 border-t border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
+        <button onclick="switchModule(1)" id="nav-tab-1" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">1 生產戰情 (Digital Shadow)</button>
+        <button onclick="switchModule(2)" id="nav-tab-2" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-active">2 跨組績效與前後比較</button>
+        <button onclick="switchModule(3)" id="nav-tab-3" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">3 WIP / 流程拓撲</button>
+        <button onclick="switchModule(4)" id="nav-tab-4" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">4 產線時間統計</button>
+        <button onclick="switchModule(5)" id="nav-tab-5" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">5 經驗分布模擬</button>
+        <button onclick="switchModule(6)" id="nav-tab-6" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">6 What-if 改善模擬</button>
+        <button onclick="switchModule(7)" id="nav-tab-7" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">7 模擬方案對比表</button>
+        <button onclick="switchModule(8)" id="nav-tab-8" class="px-3.5 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition nav-pill-inactive">8 雲端五表檢視</button>
+      </div>
     </div>
-    <div id="groups" class="group-grid"></div>
-    <p id="status" role="status">準備讀取資料…</p>
-  </section>
-  <section>
-    <h2>JSON 匯出</h2>
-    <label>匯出方式<select id="exportMode"><option value="combined">合併匯出（單一 JSON）</option><option value="single">單一場次與組別挑選</option></select></label>
-    <p id="modeHint"></p>
-    <div id="files"></div>
-  </section>
-  <section id="previewSection" hidden>
-    <h2 id="previewTitle">JSON 預覽</h2>
-    <pre id="preview"></pre>
-  </section>
-</main>
+  </header>
 
-<!-- 直接載入課程網站的 data.js -->
-<script src="https://lctsaio365.github.io/Class_B/data.js"></script>
-<script>
-const api = window.ModelABData,
-      round = document.querySelector("#round"),
-      groupBox = document.querySelector("#groups"),
-      files = document.querySelector("#files"),
-      status = document.querySelector("#status"),
-      refresh = document.querySelector("#refresh");
-const mode = document.querySelector("#exportMode"), hint = document.querySelector("#modeHint");
-let snapshot = null, selected = new Set(), available = [];
-const selectAll = document.querySelector("#selectAll"), clearAll = document.querySelector("#clearAll");
+  <div id="toast-banner" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4">
+    <div id="toast-content" class="rounded-lg px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between">
+      <span id="toast-text"></span>
+      <button onclick="document.getElementById('toast-banner').classList.add('hidden')" class="underline ml-4 text-xs">關閉</button>
+    </div>
+  </div>
 
-function updateGroups(reset = false) {
-  const prior = new Set(selected);
-  available = [...new Set(snapshot.pairs.filter(p => round.value === "ALL" || p.round === round.value).map(p => p.group))];
-  selected = new Set(available.filter(g => reset || prior.has(g)));
-  drawGroups();
-  render();
-}
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
 
-function drawGroups() {
-  groupBox.replaceChildren();
-  for (const g of available) {
-    const label = document.createElement("label"), box = document.createElement("input");
-    box.type = "checkbox";
-    box.checked = selected.has(g);
-    box.onchange = () => { if (box.checked) selected.add(g); else selected.delete(g); render(); };
-    label.append(box, document.createTextNode(g));
-    groupBox.append(label);
-  }
-  selectAll.disabled = clearAll.disabled = !available.length;
-}
+    <!-- 篩選控制列：組別 + 場次 (TEST1 / FORMAL) -->
+    <div class="bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold text-slate-500">檢視組別與場次：</span>
+        <select id="pair-select-dropdown" onchange="selectActivePair(this.value)" class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs sm:text-sm font-bold text-slate-800 bg-slate-50">
+          <option value="">讀取中...</option>
+        </select>
+        <span id="pair-quick-info" class="text-xs text-slate-500"></span>
+      </div>
+      <div class="flex items-center space-x-2 text-xs">
+        <label class="text-slate-500 font-medium">達標目標件數 (N)：</label>
+        <input type="number" id="target-units-input" value="7" min="1" max="100" onchange="recomputeAll()" class="w-16 border border-slate-300 rounded px-2 py-1 text-center font-bold text-slate-800" />
+        <span class="text-slate-400">件</span>
+      </div>
+    </div>
 
-selectAll.onclick = () => { selected = new Set(available); drawGroups(); render(); };
-clearAll.onclick = () => { selected.clear(); drawGroups(); render(); };
+    <!-- ==================== 模組 1：生產戰情 ==================== -->
+    <section id="module-1" class="hidden space-y-5">
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-4" id="m1-kpi-cards"></div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">工序拓撲與瓶頸工作站監控（結合 TA3 station_flow）</h2>
+            <p class="text-xs text-slate-500">紅框為瓶頸站點，黃色虛線框為站間緩衝區（TA2 / TA5）</p>
+          </div>
+          <span id="m1-run-meta" class="text-xs bg-slate-100 text-slate-700 px-3 py-1 rounded-md font-medium"></span>
+        </div>
+        <div id="m1-topology" class="flex items-center gap-2 overflow-x-auto p-4 bg-slate-50 rounded-lg border border-slate-200/70"></div>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <h3 class="text-base font-bold text-slate-800 mb-3">各工作站作業節拍與完工概況</h3>
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+              <th class="py-2.5 px-3">工作站</th>
+              <th class="py-2.5 px-3">已完工件數</th>
+              <th class="py-2.5 px-3">平均加工時間 (秒)</th>
+              <th class="py-2.5 px-3">最短 / 最長 (秒)</th>
+              <th class="py-2.5 px-3">標準差 (秒)</th>
+              <th class="py-2.5 px-3">累積總加工 (秒)</th>
+              <th class="py-2.5 px-3">站點診斷</th>
+            </tr>
+          </thead>
+          <tbody id="m1-station-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
 
-function options(select, values, label, format = x => x) {
-  const old = select.value;
-  select.replaceChildren(new Option(label, "ALL"), ...values.map(x => new Option(format(x), x)));
-  if (values.includes(old)) select.value = old;
-}
+    <!-- ==================== 模組 2：跨組績效與前後比較 ==================== -->
+    <section id="module-2" class="space-y-5">
+      <!-- 改善前後自動對照卡片 (針對目前所選組別) -->
+      <div id="m2-before-after-card" class="bg-white rounded-xl border border-blue-200 p-5 shadow-2xs overflow-x-auto"></div>
 
-function roundLabel(x) {
-  return x === "FORMAL" ? "正式生產實驗" : "第 " + x.slice(4) + " 次實驗";
-}
+      <!-- 跨組整線生產績效 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h2 class="text-lg font-bold text-slate-900">跨組整線生產績效</h2>
+          <div class="flex items-center space-x-2 text-xs">
+            <span class="text-slate-500">篩選實驗場次：</span>
+            <select id="m2-round-filter" onchange="renderModule2()" class="border border-slate-300 rounded-md px-2.5 py-1 bg-white font-medium text-slate-700">
+              <option value="ALL">全部場次 (All Rounds)</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-xs text-slate-500 leading-relaxed mb-4">
+          只統計 <code class="bg-slate-100 px-1 rounded">status = COMPLETED</code> 之有效完工紀錄。<strong>實際總生產時間</strong> ＝ 末件完工 − 整線最早開工；<strong>達標時間</strong> ＝ 第 N 件完工 − 整線最早開工。<strong>CT①</strong> ＝ 首末成品完工時間差 ÷ (N−1)；<strong>CT②</strong> ＝ 實際總生產時間 ÷ 成品數；<strong>產出率</strong> ＝ 3600 ÷ CT①。
+        </p>
+        <table class="w-full text-center border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b-2 border-slate-200 bg-slate-50/80 text-slate-600 font-semibold">
+              <th class="py-3 px-3">組別｜場次</th>
+              <th class="py-3 px-3">成品數 / 終點站</th>
+              <th class="py-3 px-3">實際總生產時間 (秒)</th>
+              <th class="py-3 px-3">達標生產時間 (秒)</th>
+              <th class="py-3 px-3">達標排名</th>
+              <th class="py-3 px-3">整線 CT① (秒/件)</th>
+              <th class="py-3 px-3">整線 CT② (秒/件)</th>
+              <th class="py-3 px-3">產出率 (件/小時)</th>
+              <th class="py-3 px-3">WIP 峰值</th>
+            </tr>
+          </thead>
+          <tbody id="m2-line-perf-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
 
-function render() {
-  document.querySelector("#previewSection").hidden = true;
-  files.replaceChildren();
-  if (!snapshot) return;
-  const pairs = snapshot.pairs.filter(p => (round.value === "ALL" || p.round === round.value) && selected.has(p.group));
-  const combined = mode.value === "combined";
-  hint.textContent = combined ? "將目前選擇範圍內的資料合併為一份 JSON，不拆成多個檔案。" : "從下方清單挑選單一場次與組別，個別下載。";
-  const allSelected = available.length > 0 && available.every(g => selected.has(g));
-  const chosen = allSelected ? "ALL" : available.filter(g => selected.has(g));
-  const items = combined ? [{ group: chosen, round: round.value }] : pairs;
-  status.textContent = "已讀取資料庫，共 " + pairs.length + " 個符合條件的場次與組別。";
-  if (!selected.size || !pairs.length) { files.textContent = "請勾選至少一個有資料的組別。"; return; }
-  for (const p of items) {
-    const json = api.exportJSON(snapshot, p.group, p.round), name = api.filename(p.group, p.round);
-    const row = document.createElement("article"); row.className = "file";
-    const info = document.createElement("div"), title = document.createElement("strong"), detail = document.createElement("small");
-    title.textContent = name;
-    detail.textContent = (p.round === "ALL" ? "全部場次" : roundLabel(p.round)) + " · " + (p.group === "ALL" ? "全部組別" : Array.isArray(p.group) ? p.group.join("、") : p.group) + " · " + json.ta1_events.length + " 筆事件";
-    info.append(title, detail);
-    const view = document.createElement("button"); view.textContent = "預覽";
-    view.onclick = () => { document.querySelector("#previewTitle").textContent = name; document.querySelector("#preview").textContent = JSON.stringify(json, null, 2); document.querySelector("#previewSection").hidden = false; };
-    const download = document.createElement("button"); download.textContent = combined ? "合併下載 JSON" : "下載 JSON";
-    download.onclick = () => api.download(json, name);
-    row.append(info, view, download);
-    files.append(row);
-  }
-}
+      <!-- 跨組工作站時間績效 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <h2 class="text-lg font-bold text-slate-900 mb-2">跨組工作站時間績效</h2>
+        <p class="text-xs text-slate-500 leading-relaxed mb-4">
+          <strong>首件非加工</strong> ＝ 該站首件開工 − 整線最早開工；<strong>加工間隔</strong> ＝ 後件開工 − 前件完工（僅計 <code class="bg-slate-100 px-1 rounded">0 &lt; 間隔 &lt; 600 秒</code>）。<strong>單站加工占比</strong> ＝ 總加工 ÷ (總加工 + 總非加工)。
+        </p>
+        <table class="w-full text-center border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b-2 border-slate-200 bg-slate-50/80 text-slate-600 font-semibold">
+              <th class="py-3 px-3">組別｜場次</th>
+              <th class="py-3 px-3">有效站數 / 總站數</th>
+              <th class="py-3 px-3">平均每站總加工 (秒)</th>
+              <th class="py-3 px-3">平均每站總非加工 (秒)</th>
+              <th class="py-3 px-3">各站平均加工占比</th>
+              <th class="py-3 px-3">各站平均非加工占比</th>
+            </tr>
+          </thead>
+          <tbody id="m2-station-perf-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </section>
 
-async function load() {
-  refresh.disabled = round.disabled = selectAll.disabled = clearAll.disabled = true;
-  groupBox.replaceChildren();
-  files.replaceChildren();
-  document.querySelector("#previewSection").hidden = true;
-  snapshot = null;
-  status.textContent = "API 讀取中…";
-  try {
-    if (!api) throw new Error("無法載入 Class_B/data.js");
-    snapshot = await api.load();
-    options(round, [...new Set(snapshot.pairs.map(p => p.round))].sort((a, b) => a === "FORMAL" ? 1 : b === "FORMAL" ? -1 : a.localeCompare(b, undefined, { numeric: true })), "全部場次", roundLabel);
-    updateGroups(true);
-  } catch (e) {
-    status.textContent = "讀取失敗：" + e.message;
-  } finally {
-    refresh.disabled = round.disabled = false;
-  }
-}
+    <!-- ==================== 模組 3：WIP / 流程拓撲 ==================== -->
+    <section id="module-3" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+        <h2 class="text-base font-bold text-slate-800 mb-1">站間緩衝區在製品 (WIP) 階梯變動與缺料分析（TA5 wip_timeline）</h2>
+        <p class="text-xs text-slate-500 mb-4">追蹤各 Buffer（如 ST01_ST02）的 <code class="bg-slate-100 px-1 rounded">INIT_BUFFER</code>、<code class="bg-slate-100 px-1 rounded">UPSTREAM_FINISH (+1)</code> 與 <code class="bg-slate-100 px-1 rounded">DOWNSTREAM_START (-1)</code> 事件</p>
+        <div id="m3-buffer-cards" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5"></div>
+        <div class="overflow-x-auto max-h-80 overflow-y-auto border border-slate-200 rounded-lg">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="sticky top-0 bg-slate-100 text-slate-600">
+              <tr>
+                <th class="py-2 px-3">台灣時間 (event_clock)</th>
+                <th class="py-2 px-3">緩衝區 (buffer_id)</th>
+                <th class="py-2 px-3">流向</th>
+                <th class="py-2 px-3">事件類型</th>
+                <th class="py-2 px-3">變動量 (delta_wip)</th>
+                <th class="py-2 px-3">變動後 WIP</th>
+              </tr>
+            </thead>
+            <tbody id="m3-wip-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
 
-round.onchange = () => { if (snapshot) updateGroups(true); };
-mode.onchange = render;
-refresh.onclick = load;
-load();
-</script>
+    <!-- ==================== 模組 4：產線時間統計 ==================== -->
+    <section id="module-4" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+          <h3 class="text-base font-bold text-slate-800 mb-1">各工作站實際時間分布 (秒)</h3>
+          <div class="flex flex-wrap gap-3 text-xs my-3">
+            <span class="flex items-center"><span class="w-3 h-3 bg-slate-400 mr-1 rounded-xs"></span>首件非加工</span>
+            <span class="flex items-center"><span class="w-3 h-3 bg-emerald-500 mr-1 rounded-xs"></span>累計加工時間</span>
+            <span class="flex items-center"><span class="w-3 h-3 bg-amber-500 mr-1 rounded-xs"></span>加工間隔</span>
+            <span class="flex items-center"><span class="w-3 h-3 bg-slate-600 mr-1 rounded-xs"></span>末件完工後</span>
+          </div>
+          <div id="m4-time-bars" class="space-y-4"></div>
+        </div>
+        <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+          <h3 class="text-base font-bold text-slate-800 mb-1">單站加工占比 vs 非加工占比 (%)</h3>
+          <p class="text-xs text-slate-500 mb-4">單站加工占比 ＝ 總加工 ÷ (總加工 ＋ 總非加工)</p>
+          <div id="m4-ratio-bars" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 5：經驗分布模擬 ==================== -->
+    <section id="module-5" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">經驗分布隨機模擬 (Bootstrap Monte Carlo)</h2>
+            <p class="text-xs text-slate-500">從實測過站秒數隨機抽樣，評估作業員變異下的完工時間信賴區間</p>
+          </div>
+          <div class="flex items-center space-x-2">
+            <select id="m5-trials" class="border border-slate-300 rounded px-2 py-1 text-xs font-bold">
+              <option value="500" selected>模擬 500 次</option>
+              <option value="1000">模擬 1000 次</option>
+            </select>
+            <input type="number" id="m5-batch-size" value="10" min="2" max="100" class="w-14 border border-slate-300 rounded px-2 py-1 text-xs font-bold text-center" />
+            <button onclick="runEmpiricalSimulation()" class="px-3.5 py-1.5 bg-[#3b5998] text-white text-xs font-semibold rounded-lg">執行模擬</button>
+          </div>
+        </div>
+        <div id="m5-results-area"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 6：What-if 改善模擬 ==================== -->
+    <section id="module-6" class="hidden space-y-5">
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-bold text-blue-950">任務三：模擬與 What-if Digital Twin（基準模型 ＋ 三個改善情境）</h3>
+          <p class="text-xs text-blue-800 mt-0.5">調整單站工時、平行人力與站間 Buffer 上限，即時計算產出率提升幅度</p>
+        </div>
+        <div class="flex flex-wrap gap-2" id="m6-scenario-pills"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h4 id="m6-sc-title" class="text-base font-bold text-slate-800">情境名稱</h4>
+              <p id="m6-sc-desc" class="text-xs text-slate-500">說明</p>
+            </div>
+            <button onclick="saveScenarioToLog()" class="px-3 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg">寫入方案對比表</button>
+          </div>
+          <div id="m6-controls" class="space-y-3"></div>
+        </div>
+        <div class="bg-slate-900 text-white rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2.5">
+              <span class="text-xs font-bold text-blue-400">即時績效預測</span>
+              <span id="m6-bn-badge" class="text-xs px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold">瓶頸：--</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="bg-slate-800 p-3 rounded-lg"><div class="text-slate-400">理論週期 CT</div><div id="m6-ct" class="text-lg font-bold mt-1">-- 秒</div></div>
+              <div class="bg-slate-800 p-3 rounded-lg"><div class="text-slate-400">生產線平衡率</div><div id="m6-bal" class="text-lg font-bold text-emerald-400 mt-1">-- %</div></div>
+              <div class="bg-slate-800 p-3 rounded-lg"><div class="text-slate-400">預估產出率</div><div id="m6-th" class="text-lg font-bold text-blue-400 mt-1">-- 件/hr</div></div>
+              <div class="bg-slate-800 p-3 rounded-lg"><div class="text-slate-400">較基準提升</div><div id="m6-gain" class="text-lg font-bold text-amber-400 mt-1">-- %</div></div>
+            </div>
+            <div id="m6-load-bars" class="space-y-2 pt-2"></div>
+          </div>
+          <div id="m6-advice" class="bg-slate-800 p-3 rounded-lg text-xs text-slate-300 border border-slate-700"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 7：模擬方案對比表 ==================== -->
+    <section id="module-7" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs overflow-x-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">What-if 模擬方案對比表（簡報直接截圖或匯出 CSV）</h2>
+            <p class="text-xs text-slate-500">包含基準模型與各改善情境之瓶頸站、週期時間、平衡率與產出率對比</p>
+          </div>
+          <button onclick="exportComparisonTableCsv()" class="px-3 py-1.5 bg-slate-800 text-white text-xs font-semibold rounded-lg">匯出對比表 CSV</button>
+        </div>
+        <table class="w-full text-center border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+              <th class="py-2.5 px-3 text-left">模擬方案名稱</th>
+              <th class="py-2.5 px-3">IE 改善策略</th>
+              <th class="py-2.5 px-3">瓶頸工作站</th>
+              <th class="py-2.5 px-3">整線 CT (秒/件)</th>
+              <th class="py-2.5 px-3">生產線平衡率</th>
+              <th class="py-2.5 px-3">總緩衝容量</th>
+              <th class="py-2.5 px-3">產出率 (件/小時)</th>
+              <th class="py-2.5 px-3">較基準提升</th>
+            </tr>
+          </thead>
+          <tbody id="m7-records-tbody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== 模組 8：雲端五表檢視 ==================== -->
+    <section id="module-8" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-4">
+        <h2 class="text-base font-bold text-slate-800">Supabase 五張資料表同步狀態（TA1 ~ TA5）</h2>
+        <div id="m8-tables-summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 優先載入同資料夾的 data.js；若無則使用內建等效引擎 -->
+  <script src="data.js"></script>
+  <script>
+    // 若本機資料夾沒有放 data.js，自動啟用內建完全相同的 ModelABData 引擎
+    if (!window.ModelABData) {
+      window.APP_CONFIG = {
+        SUPABASE_URL: "https://dnbngzuwaltmkalfyydk.supabase.co",
+        SUPABASE_KEY: "sb_publishable_DeHuWKMzk_smJiNPn4XJfw_-q0MiP-s"
+      };
+      window.ModelABData = (() => {
+        const C = window.APP_CONFIG;
+        const tables = {
+          ta1_events: "event",
+          ta2_station_wip: "station_wip",
+          ta3_station_flow: "station_flow",
+          ta4_production_run: "production_run",
+          ta5_wip_timeline: "wip_timeline"
+        };
+        const order = { production_run: "created_at.asc,id.asc" };
+        async function readTable(table) {
+          const rows = [];
+          for (let page = 0; page < 10000; page++) {
+            const query = new URLSearchParams({ select: "*", order: order[table] || "id.asc", limit: "1000", offset: String(rows.length) });
+            const res = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/" + table + "?" + query, {
+              headers: { apikey: C.SUPABASE_KEY, Prefer: "count=exact" }
+            });
+            if (!res.ok) throw new Error(table + " HTTP " + res.status);
+            const batch = await res.json();
+            rows.push(...batch);
+            const total = (res.headers.get("content-range") || "").split("/")[1];
+            if (!batch.length || (total && total !== "*" && rows.length >= Number(total))) return rows;
+          }
+          return rows;
+        }
+        const str = v => String(v ?? "").trim().toUpperCase();
+        const groupOf = v => str(v).match(/^G\d+(?=-|$)/)?.[0] || "";
+        const roundOf = v => {
+          const s = str(v);
+          const m = s.match(/^(?:G\d+-T|TEST)(\d+)(?:-|$)/);
+          return m ? "TEST" + Number(m[1]) : /(?:^|-)OFFICIAL$|^FORMAL$/.test(s) ? "FORMAL" : "";
+        };
+        function explicit(r) {
+          const codes = [r.flow_key, r.run_code, r.run_id, r.group_id];
+          const group = groupOf(r.base_group_id) || codes.map(groupOf).find(Boolean) || "";
+          const round = codes.map(roundOf).find(Boolean) || roundOf(r.round) || roundOf(r.product_id) || (str(r.product_id).startsWith("TEST") ? "TEST1" : "");
+          return { group, round };
+        }
+        function catalog(data) {
+          const runs = new Map();
+          for (const [key, rows] of Object.entries(data)) {
+            if (key !== "ta1_events" && key !== "ta4_production_run") continue;
+            for (const r of rows) {
+              const a = explicit(r);
+              const id = str(r.run_uuid || r.run_id || (key === "ta4_production_run" ? r.id : ""));
+              if (!a.round && key === "ta1_events" && r.product_id) a.round = "FORMAL";
+              if (id && !groupOf(id)) {
+                const old = runs.get(id) || {};
+                runs.set(id, { group: a.group || old.group, round: a.round || old.round });
+              }
+            }
+          }
+          const identify = (r, key) => {
+            const a = explicit(r);
+            const id = str(r.run_uuid || r.run_id || (key === "ta4_production_run" ? r.id : ""));
+            const linked = runs.get(id) || {};
+            return { group: a.group || linked.group || "", round: a.round || linked.round || (key === "ta1_events" && r.product_id ? "FORMAL" : "") };
+          };
+          const pairs = new Map();
+          for (const [key, rows] of Object.entries(data)) for (const r of rows) {
+            const { group, round } = identify(r, key);
+            if (group && round) pairs.set(group + "|" + round, { group, round });
+          }
+          return {
+            identify,
+            pairs: [...pairs.values()].sort((a, b) => a.group.localeCompare(b.group, undefined, { numeric: true }) || a.round.localeCompare(b.round, undefined, { numeric: true }))
+          };
+        }
+        async function load() {
+          const data = Object.fromEntries(await Promise.all(Object.entries(tables).map(async ([k, t]) => [k, await readTable(t)])));
+          return { data, ...catalog(data) };
+        }
+        return { load, catalog };
+      })();
+    }
+
+    // ================= 全域狀態 =================
+    let appState = {
+      snapshot: null,
+      pairMetrics: {},    // { "G01|TEST1": metricsObj }
+      activePairKey: null,
+      scenarios: [],
+      activeScenarioIdx: 0,
+      savedLogs: []
+    };
+
+    const roundLabel = r => r === "FORMAL" ? "正式生產實驗 (FORMAL)" : "第 " + r.replace("TEST", "") + " 次測試 (TEST" + r.replace("TEST", "") + ")";
+
+    // ================= 讀取雲端資料 =================
+    async function syncAllData() {
+      const badge = document.getElementById("cloud-status-badge");
+      badge.className = "inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-semibold";
+      badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 mr-1.5 animate-pulse"></span>讀取 Supabase 五張表中...';
+
+      try {
+        const snap = await window.ModelABData.load();
+        appState.snapshot = snap;
+        badge.className = "inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5"></span>已連線雲端 (${snap.pairs.length} 個組別場次)`;
+        recomputeAll();
+        showToast(`雲端讀取成功！共載入 ${snap.data.ta1_events.length} 筆刷卡事件、${snap.pairs.length} 個組別場次組合。`, "success");
+      } catch (err) {
+        badge.className = "inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold";
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 mr-1.5"></span>連線失敗（可使用右上方匯入 JSON）`;
+        showToast(`讀取失敗：${err.message}`, "error");
+      }
+    }
+
+    // ================= 匯入本機 JSON 檔 =================
+    function handleJsonUpload(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      const mergedData = { ta1_events: [], ta2_station_wip: [], ta3_station_flow: [], ta4_production_run: [], ta5_wip_timeline: [] };
+      let done = 0;
+      files.forEach(f => {
+        const r = new FileReader();
+        r.onload = ev => {
+          try {
+            const j = JSON.parse(ev.target.result);
+            for (const k of Object.keys(mergedData)) {
+              if (Array.isArray(j[k])) mergedData[k].push(...j[k]);
+            }
+          } catch (err) {
+            showToast(`${f.name} 解析錯誤：${err.message}`, "error");
+          } finally {
+            done++;
+            if (done === files.length) {
+              appState.snapshot = { data: mergedData, ...window.ModelABData.catalog(mergedData) };
+              recomputeAll();
+              showToast(`已成功匯入 ${files.length} 個 JSON 檔！`, "success");
+            }
+          }
+        };
+        r.readAsText(f, "UTF-8");
+      });
+      e.target.value = "";
+    }
+
+    // ================= 核心指標運算 =================
+    function computeMetricsForPair(group, round) {
+      const snap = appState.snapshot;
+      const targetN = parseInt(document.getElementById("target-units-input").value) || 7;
+
+      // 1. 篩選 TA1 event (只計 COMPLETED 且有起訖時間)
+      const events = snap.data.ta1_events.filter(r => {
+        const iden = snap.identify(r, "ta1_events");
+        if (iden.group !== group || iden.round !== round) return false;
+        if (r.status && r.status !== "COMPLETED") return false;
+        return r.station_id && r.start_time && r.finish_time;
+      }).map(r => {
+        const sMs = new Date(r.start_time).getTime();
+        const fMs = new Date(r.finish_time).getTime();
+        const dur = (r.duration_sec !== null && r.duration_sec !== undefined) ? Number(r.duration_sec) : (fMs - sMs) / 1000;
+        return { ...r, sMs, fMs, dur };
+      }).filter(r => !isNaN(r.sMs) && !isNaN(r.fMs) && r.fMs >= r.sMs);
+
+      if (!events.length) return null;
+
+      // 2. 讀取 TA3 station_flow 決定工站順序與終點站
+      const flows = snap.data.ta3_station_flow.filter(r => {
+        const iden = snap.identify(r, "ta3_station_flow");
+        return iden.group === group && (iden.round === round || !iden.round);
+      });
+
+      const byStation = {};
+      events.forEach(ev => {
+        if (!byStation[ev.station_id]) byStation[ev.station_id] = [];
+        byStation[ev.station_id].push(ev);
+      });
+
+      const stationIds = Object.keys(byStation).sort((a, b) => (parseInt(a.replace(/\D/g, "")) || 0) - (parseInt(b.replace(/\D/g, "")) || 0));
+
+      // 判斷唯一終點站
+      let terminalStationId = stationIds[stationIds.length - 1];
+      const termFlow = flows.find(f => !f.next_station_id && stationIds.includes(f.station_id));
+      if (termFlow) terminalStationId = termFlow.station_id;
+
+      const tStartLine = Math.min(...events.map(e => e.sMs));
+      const tEndLine = Math.max(...events.map(e => e.fMs));
+      const totalActualSec = (tEndLine - tStartLine) / 1000;
+
+      // 終點站去重產品完工列表
+      const termEvents = [...byStation[terminalStationId]].sort((a, b) => a.fMs - b.fMs);
+      const uniqueProds = [];
+      const seen = new Set();
+      termEvents.forEach(ev => {
+        if (!seen.has(ev.product_id)) { seen.add(ev.product_id); uniqueProds.push(ev); }
+      });
+
+      const completedCount = uniqueProds.length;
+      const targetTimeSec = (completedCount >= targetN && targetN >= 1) ? (uniqueProds[targetN - 1].fMs - tStartLine) / 1000 : null;
+      const ct1 = completedCount >= 2 ? ((uniqueProds[completedCount - 1].fMs - uniqueProds[0].fMs) / 1000) / (completedCount - 1) : null;
+      const ct2 = completedCount > 0 ? totalActualSec / completedCount : null;
+      const throughputHr = (ct1 && ct1 > 0) ? 3600 / ct1 : null;
+
+      // 3. WIP 峰值 (優先取 TA5 wip_timeline)
+      const wips = snap.data.ta5_wip_timeline.filter(r => {
+        const iden = snap.identify(r, "ta5_wip_timeline");
+        return iden.group === group && iden.round === round;
+      });
+      let maxWip = 0;
+      if (wips.length > 0) {
+        wips.forEach(w => { maxWip = Math.max(maxWip, Number(w.wip_after || 0)); });
+      } else {
+        events.forEach(e => {
+          if (e.wip_before_start !== null && e.wip_before_start < 9000) maxWip = Math.max(maxWip, Number(e.wip_before_start));
+        });
+      }
+
+      // 4. 各站統計
+      const stationsDetail = stationIds.map(stId => {
+        const list = [...byStation[stId]].sort((a, b) => a.sMs - b.sMs);
+        const durs = list.map(x => x.dur);
+        const totalProc = durs.reduce((a, b) => a + b, 0);
+        const avgProc = totalProc / list.length;
+        const stdProc = Math.sqrt(durs.reduce((a, v) => a + Math.pow(v - avgProc, 2), 0) / list.length);
+        const preFirstNonProc = Math.max(0, (list[0].sMs - tStartLine) / 1000);
+        let interGapNonProc = 0;
+        for (let i = 1; i < list.length; i++) {
+          const gap = (list[i].sMs - list[i - 1].fMs) / 1000;
+          if (gap > 0 && gap < 600) interGapNonProc += gap;
+        }
+        const totalNonProc = preFirstNonProc + interGapNonProc;
+        const postLastSec = Math.max(0, (tEndLine - list[list.length - 1].fMs) / 1000);
+        const denom = totalProc + totalNonProc;
+        const procRatio = denom > 0 ? (totalProc / denom) * 100 : 0;
+        const nonProcRatio = denom > 0 ? (totalNonProc / denom) * 100 : 0;
+        const flowInfo = flows.find(f => f.station_id === stId);
+
+        return {
+          id: stId,
+          name: flowInfo?.station_name || stId,
+          count: list.length,
+          durations: durs,
+          avgProc,
+          minProc: Math.min(...durs),
+          maxProc: Math.max(...durs),
+          stdProc,
+          totalProc,
+          preFirstNonProc,
+          interGapNonProc,
+          totalNonProc,
+          postLastSec,
+          procRatio,
+          nonProcRatio
+        };
+      });
+
+      let bottleneck = stationsDetail[0];
+      stationsDetail.forEach(s => { if (s.avgProc > bottleneck.avgProc) bottleneck = s; });
+
+      return {
+        pairKey: `${group}|${round}`,
+        group,
+        round,
+        completedCount,
+        terminalStationId,
+        totalActualSec,
+        targetTimeSec,
+        ct1,
+        ct2,
+        throughputHr,
+        maxWip,
+        validStationCount: stationsDetail.length,
+        totalStationCount: stationIds.length,
+        avgStationProc: stationsDetail.reduce((s, x) => s + x.totalProc, 0) / stationsDetail.length,
+        avgStationNonProc: stationsDetail.reduce((s, x) => s + x.totalNonProc, 0) / stationsDetail.length,
+        avgStationProcRatio: stationsDetail.reduce((s, x) => s + x.procRatio, 0) / stationsDetail.length,
+        avgStationNonProcRatio: stationsDetail.reduce((s, x) => s + x.nonProcRatio, 0) / stationsDetail.length,
+        bottleneckId: bottleneck.id,
+        bottleneckAvgSec: bottleneck.avgProc,
+        stationsDetail,
+        wipTimeline: wips
+      };
+    }
+
+    function recomputeAll() {
+      const snap = appState.snapshot;
+      if (!snap) return;
+
+      appState.pairMetrics = {};
+      const validKeys = [];
+      snap.pairs.forEach(p => {
+        const m = computeMetricsForPair(p.group, p.round);
+        if (m) {
+          appState.pairMetrics[m.pairKey] = m;
+          validKeys.push(m.pairKey);
+        }
+      });
+
+      if (!appState.activePairKey || !appState.pairMetrics[appState.activePairKey]) {
+        appState.activePairKey = validKeys[0] || null;
+      }
+
+      // 填充場次篩選器
+      const rounds = [...new Set(validKeys.map(k => k.split("|")[1]))];
+      const roundSel = document.getElementById("m2-round-filter");
+      const oldR = roundSel.value;
+      roundSel.innerHTML = `<option value="ALL">全部場次 (All Rounds)</option>` + rounds.map(r => `<option value="${r}">${roundLabel(r)}</option>`).join("");
+      if (rounds.includes(oldR)) roundSel.value = oldR;
+
+      // 填充組別場次下拉選單
+      const pairSel = document.getElementById("pair-select-dropdown");
+      pairSel.innerHTML = validKeys.map(k => {
+        const m = appState.pairMetrics[k];
+        return `<option value="${k}" ${k === appState.activePairKey ? "selected" : ""}>${m.group} — ${roundLabel(m.round)}（成品 ${m.completedCount} 件）</option>`;
+      }).join("");
+
+      updateQuickInfo();
+      initWhatIfScenarios();
+      renderModule1();
+      renderModule2();
+      renderModule3();
+      renderModule4();
+      renderModule6();
+      renderModule7();
+      renderModule8();
+    }
+
+    function selectActivePair(k) {
+      appState.activePairKey = k;
+      updateQuickInfo();
+      initWhatIfScenarios();
+      renderModule1();
+      renderModule2();
+      renderModule3();
+      renderModule4();
+      renderModule6();
+      renderModule7();
+    }
+
+    function updateQuickInfo() {
+      const m = appState.pairMetrics[appState.activePairKey];
+      document.getElementById("pair-quick-info").textContent = m
+        ? `｜ 終點站：${m.terminalStationId} ｜ 瓶頸：${m.bottleneckId} (${m.bottleneckAvgSec.toFixed(2)}s) ｜ 產出率：${m.throughputHr ? m.throughputHr.toFixed(1) + " 件/hr" : "—"}`
+        : "";
+    }
+
+    // ================= 模組 1：生產戰情 =================
+    function renderModule1() {
+      const m = appState.pairMetrics[appState.activePairKey];
+      if (!m) return;
+
+      document.getElementById("m1-run-meta").textContent = `${m.group} ｜ ${roundLabel(m.round)} ｜ 實際總時間：${m.totalActualSec.toFixed(2)} 秒`;
+      const kpis = [
+        { title: "完成品總數", val: `${m.completedCount} 件`, sub: `終點站 ${m.terminalStationId}`, cls: "text-slate-900" },
+        { title: "瓶頸工作站", val: m.bottleneckId, sub: `平均 ${m.bottleneckAvgSec.toFixed(2)} 秒/件`, cls: "text-rose-600" },
+        { title: "整線 CT① (穩定節拍)", val: m.ct1 ? `${m.ct1.toFixed(2)} 秒` : "—", sub: "首末成品差 ÷ (N-1)", cls: "text-blue-700" },
+        { title: "整線 CT② (含暖機)", val: m.ct2 ? `${m.ct2.toFixed(2)} 秒` : "—", sub: "實際總時間 ÷ 成品數", cls: "text-slate-700" },
+        { title: "即時產出率", val: m.throughputHr ? `${m.throughputHr.toFixed(2)}` : "—", sub: "件 / 小時 (3600 ÷ CT①)", cls: "text-emerald-600" }
+      ];
+      document.getElementById("m1-kpi-cards").innerHTML = kpis.map(k => `
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+          <div class="text-xs text-slate-500 font-medium">${k.title}</div>
+          <div class="text-xl sm:text-2xl font-bold ${k.cls} mt-1">${k.val}</div>
+          <div class="text-xs text-slate-400 mt-1">${k.sub}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("m1-topology").innerHTML = m.stationsDetail.map((st, idx) => {
+        const isBn = st.id === m.bottleneckId;
+        const buf = idx < m.stationsDetail.length - 1 ? `<div class="px-2 text-xs text-amber-700 font-bold shrink-0">→ [Buffer] →</div>` : "";
+        return `
+          <div class="min-w-[145px] p-3.5 rounded-xl border-2 shrink-0 ${isBn ? "bg-rose-50 border-rose-500 text-rose-950" : "bg-emerald-50 border-emerald-500 text-emerald-950"}">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm">${st.id}</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${isBn ? "bg-rose-600 text-white" : "bg-emerald-200 text-emerald-900"}">${isBn ? "瓶頸" : "正常"}</span>
+            </div>
+            <div class="text-[11px] opacity-80 mt-0.5">${st.name}</div>
+            <div class="text-xs font-semibold mt-2">平均 ${st.avgProc.toFixed(2)} 秒</div>
+            <div class="text-[11px] opacity-75">已完工 ${st.count} 件</div>
+          </div>${buf}`;
+      }).join("");
+
+      document.getElementById("m1-station-tbody").innerHTML = m.stationsDetail.map(st => {
+        const isBn = st.id === m.bottleneckId;
+        return `
+          <tr class="${isBn ? "bg-rose-50/50" : "hover:bg-slate-50"}">
+            <td class="py-2.5 px-3 font-bold">${st.id} <span class="text-xs font-normal text-slate-500">(${st.name})</span></td>
+            <td class="py-2.5 px-3">${st.count} 件</td>
+            <td class="py-2.5 px-3 font-semibold ${isBn ? "text-rose-600" : ""}">${st.avgProc.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-slate-500">${st.minProc.toFixed(2)} / ${st.maxProc.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-slate-500">${st.stdProc.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-emerald-700 font-medium">${st.totalProc.toFixed(2)}</td>
+            <td class="py-2.5 px-3">${isBn ? '<span class="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-xs font-bold">瓶頸工站</span>' : '<span class="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-xs">順暢</span>'}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // ================= 模組 2：跨組績效與前後比較 =================
+    function renderModule2() {
+      const curM = appState.pairMetrics[appState.activePairKey];
+      const allMetrics = Object.values(appState.pairMetrics);
+      if (!allMetrics.length) return;
+
+      // 任務四：自動產生目前組別「改善前 (TEST) vs 改善後 (FORMAL)」前後比較表
+      if (curM) {
+        const sameGroupRounds = allMetrics.filter(x => x.group === curM.group);
+        const testRounds = sameGroupRounds.filter(x => x.round.startsWith("TEST"));
+        const formalRound = sameGroupRounds.find(x => x.round === "FORMAL");
+        const fmt = v => (v === null || v === undefined || isNaN(v)) ? "—" : Number(v).toFixed(2);
+
+        document.getElementById("m2-before-after-card").innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-base font-bold text-blue-950">任務四：${curM.group} 改善前後實作驗證比較表（測試場次 TEST vs 正式生產 FORMAL）</h3>
+              <p class="text-xs text-slate-500">直接比較 ${curM.group} 在改善前測試（TEST）與現場改善後正式生產（FORMAL）之實測績效變化</p>
+            </div>
+            <span class="text-xs px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold">共偵測到 ${sameGroupRounds.length} 個場次</span>
+          </div>
+          <table class="w-full text-center border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-blue-50/70 border-b border-blue-200 text-slate-700 font-semibold">
+                <th class="py-2.5 px-3">實驗場次</th>
+                <th class="py-2.5 px-3">成品數</th>
+                <th class="py-2.5 px-3">瓶頸站</th>
+                <th class="py-2.5 px-3">實際總時間 (秒)</th>
+                <th class="py-2.5 px-3">達標時間 (秒)</th>
+                <th class="py-2.5 px-3">整線 CT① (秒/件)</th>
+                <th class="py-2.5 px-3">產出率 (件/小時)</th>
+                <th class="py-2.5 px-3">平均加工占比</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              ${sameGroupRounds.map(r => `
+                <tr class="${r.round === "FORMAL" ? "bg-emerald-50/60 font-semibold" : ""}">
+                  <td class="py-2.5 px-3 font-bold">${roundLabel(r.round)}</td>
+                  <td class="py-2.5 px-3">${r.completedCount} 件</td>
+                  <td class="py-2.5 px-3 text-rose-600 font-semibold">${r.bottleneckId} (${r.bottleneckAvgSec.toFixed(1)}s)</td>
+                  <td class="py-2.5 px-3">${fmt(r.totalActualSec)}</td>
+                  <td class="py-2.5 px-3">${fmt(r.targetTimeSec)}</td>
+                  <td class="py-2.5 px-3">${fmt(r.ct1)}</td>
+                  <td class="py-2.5 px-3 text-emerald-700 font-bold">${fmt(r.throughputHr)}</td>
+                  <td class="py-2.5 px-3">${r.avgStationProcRatio.toFixed(2)}%</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      }
+
+      // 篩選場次並計算跨組排名
+      const filterR = document.getElementById("m2-round-filter").value;
+      const rows = allMetrics.filter(m => filterR === "ALL" || m.round === filterR);
+
+      const rankedTargets = [...rows].filter(r => r.targetTimeSec !== null).sort((a, b) => a.targetTimeSec - b.targetTimeSec);
+      rows.forEach(r => {
+        const idx = rankedTargets.findIndex(x => x.pairKey === r.pairKey);
+        r.rank = idx >= 0 ? idx + 1 : "—";
+      });
+
+      const meanValid = fn => {
+        const vals = rows.map(fn).filter(v => v !== null && v !== undefined && !isNaN(v));
+        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      };
+      const fmt = v => (v === null || v === undefined || isNaN(v)) ? "—" : Number(v).toFixed(2);
+
+      document.getElementById("m2-line-perf-tbody").innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-3 font-bold text-slate-800">${r.group} ｜ ${r.round}</td>
+          <td class="py-3 px-3">${r.completedCount} 件 (${r.terminalStationId})</td>
+          <td class="py-3 px-3">${fmt(r.totalActualSec)}</td>
+          <td class="py-3 px-3">${fmt(r.targetTimeSec)}</td>
+          <td class="py-3 px-3 font-semibold text-blue-700">${r.rank}</td>
+          <td class="py-3 px-3 font-semibold">${fmt(r.ct1)}</td>
+          <td class="py-3 px-3">${fmt(r.ct2)}</td>
+          <td class="py-3 px-3 font-semibold text-emerald-700">${fmt(r.throughputHr)}</td>
+          <td class="py-3 px-3">${r.maxWip} 件</td>
+        </tr>
+      `).join("") + `
+        <tr class="summary-row border-t-2 border-slate-300">
+          <td class="py-3 px-3">整體統計</td>
+          <td class="py-3 px-3">${rows.reduce((s, r) => s + r.completedCount, 0)} 件 (合計)</td>
+          <td class="py-3 px-3">${fmt(meanValid(r => r.totalActualSec))}</td>
+          <td class="py-3 px-3">${fmt(meanValid(r => r.targetTimeSec))}</td>
+          <td class="py-3 px-3">—</td>
+          <td class="py-3 px-3">${fmt(meanValid(r => r.ct1))}</td>
+          <td class="py-3 px-3">${fmt(meanValid(r => r.ct2))}</td>
+          <td class="py-3 px-3 text-emerald-800">${fmt(meanValid(r => r.throughputHr))}</td>
+          <td class="py-3 px-3">${Math.max(...rows.map(r => r.maxWip), 0)} 件</td>
+        </tr>
+      `;
+
+      document.getElementById("m2-station-perf-tbody").innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-3 font-bold text-slate-800">${r.group} ｜ ${r.round}</td>
+          <td class="py-3 px-3">${r.validStationCount} / ${r.totalStationCount}</td>
+          <td class="py-3 px-3 font-semibold">${fmt(r.avgStationProc)}</td>
+          <td class="py-3 px-3">${fmt(r.avgStationNonProc)}</td>
+          <td class="py-3 px-3 font-semibold text-emerald-700">${r.avgStationProcRatio.toFixed(2)}%</td>
+          <td class="py-3 px-3 text-slate-600">${r.avgStationNonProcRatio.toFixed(2)}%</td>
+        </tr>
+      `).join("") + `
+        <tr class="summary-row border-t-2 border-slate-300">
+          <td class="py-3 px-3">整體統計</td>
+          <td class="py-3 px-3">${Math.round(meanValid(r => r.validStationCount) || 0)} / ${Math.round(meanValid(r => r.totalStationCount) || 0)}</td>
+          <td class="py-3 px-3">${fmt(meanValid(r => r.avgStationProc))}</td>
+          <td class="py-3 px-3">${fmt(meanValid(r => r.avgStationNonProc))}</td>
+          <td class="py-3 px-3 text-emerald-800">${(meanValid(r => r.avgStationProcRatio) || 0).toFixed(2)}%</td>
+          <td class="py-3 px-3">${(meanValid(r => r.avgStationNonProcRatio) || 0).toFixed(2)}%</td>
+        </tr>
+      `;
+    }
+
+    // ================= 模組 3：WIP / 流程拓撲 =================
+    function renderModule3() {
+      const m = appState.pairMetrics[appState.activePairKey];
+      if (!m) return;
+
+      const byBuf = {};
+      m.wipTimeline.forEach(w => {
+        const bId = w.buffer_id || `${w.from_station}_${w.to_station}`;
+        if (!byBuf[bId]) byBuf[bId] = { id: bId, maxWip: 0, starvedCount: 0, events: 0 };
+        byBuf[bId].maxWip = Math.max(byBuf[bId].maxWip, Number(w.wip_after || 0));
+        if (Number(w.wip_after) === 0 && w.event_type === "DOWNSTREAM_START") byBuf[bId].starvedCount++;
+        byBuf[bId].events++;
+      });
+
+      const cards = Object.values(byBuf);
+      document.getElementById("m3-buffer-cards").innerHTML = cards.length ? cards.map(b => `
+        <div class="p-4 rounded-xl border border-amber-200 bg-amber-50/60">
+          <div class="text-xs font-bold text-amber-800">緩衝區：${b.id}</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">WIP 峰值：${b.maxWip} 件</div>
+          <div class="text-xs text-slate-500 mt-1">歸零待料次數：${b.starvedCount} 次 ｜ 總變動：${b.events} 筆</div>
+        </div>
+      `).join("") : `<div class="col-span-3 text-xs text-slate-500 p-4 bg-slate-50 rounded-lg">此場次無獨立 TA5 wip_timeline 紀錄（整體推算 WIP 峰值為 ${m.maxWip} 件）。</div>`;
+
+      document.getElementById("m3-wip-tbody").innerHTML = m.wipTimeline.map(w => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-3 text-slate-500">${w.event_clock || w.event_time}</td>
+          <td class="py-2 px-3 font-bold text-amber-700">${w.buffer_id}</td>
+          <td class="py-2 px-3">${w.from_station} → ${w.to_station}</td>
+          <td class="py-2 px-3">${w.event_type}</td>
+          <td class="py-2 px-3 font-semibold ${w.delta_wip > 0 ? "text-emerald-600" : "text-rose-600"}">${w.delta_wip > 0 ? "+" + w.delta_wip : w.delta_wip}</td>
+          <td class="py-2 px-3 font-bold">${w.wip_after}</td>
+        </tr>
+      `).join("");
+    }
+
+    // ================= 模組 4：產線時間統計 =================
+    function renderModule4() {
+      const m = appState.pairMetrics[appState.activePairKey];
+      if (!m) return;
+      const obs = m.totalActualSec || 1;
+
+      document.getElementById("m4-time-bars").innerHTML = m.stationsDetail.map(st => `
+        <div>
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span>${st.id} (${st.name})</span>
+            <span class="text-slate-500 font-normal">加工 ${st.totalProc.toFixed(1)}s ｜ 非加工 ${st.totalNonProc.toFixed(1)}s</span>
+          </div>
+          <div class="w-full h-5 bg-slate-100 rounded overflow-hidden flex text-[10px] text-white font-bold">
+            <div style="width:${(st.preFirstNonProc / obs) * 100}%" class="bg-slate-400"></div>
+            <div style="width:${(st.totalProc / obs) * 100}%" class="bg-emerald-500"></div>
+            <div style="width:${(st.interGapNonProc / obs) * 100}%" class="bg-amber-500"></div>
+            <div style="width:${(st.postLastSec / obs) * 100}%" class="bg-slate-600"></div>
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("m4-ratio-bars").innerHTML = m.stationsDetail.map(st => `
+        <div>
+          <div class="flex justify-between text-xs font-semibold mb-1">
+            <span>${st.id}</span>
+            <span><span class="text-emerald-600">加工 ${st.procRatio.toFixed(2)}%</span> / <span class="text-slate-500">非加工 ${st.nonProcRatio.toFixed(2)}%</span></span>
+          </div>
+          <div class="w-full h-5 bg-slate-200 rounded overflow-hidden flex text-[10px] font-bold">
+            <div style="width:${st.procRatio}%" class="bg-emerald-500 text-white flex items-center justify-center">${st.procRatio > 12 ? st.procRatio.toFixed(1) + "%" : ""}</div>
+            <div style="width:${st.nonProcRatio}%" class="bg-slate-300 text-slate-700 flex items-center justify-center">${st.nonProcRatio > 12 ? st.nonProcRatio.toFixed(1) + "%" : ""}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // ================= 模組 5：經驗分布模擬 =================
+    function runEmpiricalSimulation() {
+      const m = appState.pairMetrics[appState.activePairKey];
+      if (!m) return;
+      const stations = m.stationsDetail;
+      const trials = parseInt(document.getElementById("m5-trials").value) || 500;
+      const batchSize = parseInt(document.getElementById("m5-batch-size").value) || 10;
+
+      const simTotal = [], simCt1 = [];
+      for (let t = 0; t < trials; t++) {
+        const ft = Array.from({ length: stations.length }, () => Array(batchSize).fill(0));
+        for (let s = 0; s < stations.length; s++) {
+          const smp = stations[s].durations;
+          for (let p = 0; p < batchSize; p++) {
+            const d = smp[Math.floor(Math.random() * smp.length)];
+            ft[s][p] = Math.max(s > 0 ? ft[s - 1][p] : 0, p > 0 ? ft[s][p - 1] : 0) + d;
+          }
+        }
+        const last = ft[stations.length - 1];
+        simTotal.push(last[batchSize - 1]);
+        if (batchSize >= 2) simCt1.push((last[batchSize - 1] - last[0]) / (batchSize - 1));
+      }
+      simTotal.sort((a, b) => a - b);
+      const meanT = simTotal.reduce((a, b) => a + b, 0) / trials;
+      const p10 = simTotal[Math.floor(trials * 0.1)], p90 = simTotal[Math.floor(trials * 0.9)];
+      const meanCt = simCt1.reduce((a, b) => a + b, 0) / simCt1.length;
+
+      document.getElementById("m5-results-area").innerHTML = `
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200"><div class="text-xs text-slate-500">模擬平均完工 (${batchSize}件)</div><div class="text-xl font-bold mt-1">${meanT.toFixed(2)} 秒</div></div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200"><div class="text-xs text-slate-500">90% 信賴區間 (P10~P90)</div><div class="text-lg font-bold text-blue-700 mt-1">${p10.toFixed(1)}s ~ ${p90.toFixed(1)}s</div></div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200"><div class="text-xs text-slate-500">模擬平均 CT①</div><div class="text-xl font-bold text-emerald-700 mt-1">${meanCt.toFixed(2)} 秒/件</div></div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200"><div class="text-xs text-slate-500">模擬預期產出率</div><div class="text-xl font-bold text-amber-600 mt-1">${(3600 / meanCt).toFixed(2)} 件/hr</div></div>
+        </div>
+      `;
+    }
+
+    // ================= 模組 6 & 7：What-if 模擬 =================
+    function initWhatIfScenarios() {
+      const m = appState.pairMetrics[appState.activePairKey];
+      if (!m) return;
+      const baseSt = m.stationsDetail.map((s, idx) => ({
+        id: s.id,
+        machines: 1,
+        avgCycleSec: Number(s.avgProc.toFixed(2)),
+        bufferAfter: idx === m.stationsDetail.length - 1 ? 0 : Math.max(2, m.maxWip)
+      }));
+      let bnIdx = 0;
+      baseSt.forEach((s, i) => { if (s.avgCycleSec > baseSt[bnIdx].avgCycleSec) bnIdx = i; });
+      const avgAll = baseSt.reduce((sum, s) => sum + s.avgCycleSec, 0) / baseSt.length;
+
+      appState.scenarios = [
+        { name: "基準模型 (Baseline)", strategy: "現況實測參數", desc: `鎖定「${m.group} ${m.round}」實測工時與緩衝容量。`, stations: baseSt.map(s => ({ ...s })) },
+        { name: "改善情境 1：緩衝區優化 (Buffer=5)", strategy: "存貨管理 (減少缺料等待)", desc: "站間預留 5 件半成品緩衝，吸收作業時間隨機變異。", stations: baseSt.map((s, i) => ({ ...s, bufferAfter: i === baseSt.length - 1 ? 0 : 5 })) },
+        { name: `改善情境 2：瓶頸站 (${baseSt[bnIdx].id}) 平行支援`, strategy: "資源配置 (雙人/雙治具平行)", desc: `瓶頸站 ${baseSt[bnIdx].id} 增援 1 人平行作業，有效節拍減半。`, stations: baseSt.map((s, i) => i === bnIdx ? { ...s, machines: 2 } : { ...s }) },
+        { name: "改善情境 3：生產線平衡 (Line Balancing)", strategy: "作業元素重分配", desc: "將瓶頸站部分組裝動作拆分給較快工站，拉齊各站節拍。", stations: baseSt.map(s => ({ ...s, avgCycleSec: Number((s.avgCycleSec * 0.45 + avgAll * 0.55).toFixed(2)) })) }
+      ];
+      appState.activeScenarioIdx = 0;
+      appState.savedLogs = [...appState.scenarios];
+    }
+
+    function calcScenarioMetrics(stations) {
+      const loads = stations.map(s => ({ ...s, effCt: s.avgCycleSec / s.machines }));
+      let bn = loads[0];
+      loads.forEach(s => { if (s.effCt > bn.effCt) bn = s; });
+      const ct = bn.effCt;
+      const sumEff = loads.reduce((a, b) => a + b.effCt, 0);
+      const balance = ct > 0 ? (sumEff / (loads.length * ct)) * 100 : 0;
+      const totalBuf = stations.reduce((s, x, i) => i < stations.length - 1 ? s + x.bufferAfter : s, 0);
+      const avgBuf = stations.length > 1 ? totalBuf / (stations.length - 1) : 0;
+      const bufFactor = Math.min(1.0, 0.88 + Math.min(avgBuf, 6) * 0.02);
+      const throughput = ct > 0 ? (3600 / ct) * bufFactor : 0;
+      return { bnId: bn.id, ct, balance, totalBuf, throughput, loads };
+    }
+
+    function renderModule6() {
+      if (!appState.scenarios.length) return;
+      document.getElementById("m6-scenario-pills").innerHTML = appState.scenarios.map((sc, i) => `
+        <button onclick="appState.activeScenarioIdx=${i};renderModule6()" class="px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+          i === appState.activeScenarioIdx ? "bg-[#3b5998] text-white border-[#3b5998]" : "bg-white text-slate-700 border-blue-200"
+        }">${sc.name.split("：")[0]}</button>
+      `).join("");
+
+      const sc = appState.scenarios[appState.activeScenarioIdx];
+      document.getElementById("m6-sc-title").textContent = sc.name;
+      document.getElementById("m6-sc-desc").textContent = sc.desc;
+      document.getElementById("m6-controls").innerHTML = sc.stations.map((st, idx) => `
+        <div class="p-3 rounded-lg border border-slate-200 bg-slate-50 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-sm text-slate-800">${st.id}</span>
+            <div class="flex items-center space-x-3">
+              <label>平行人力:
+                <select onchange="updateWhatIfParam(${idx}, 'machines', this.value)" class="border border-slate-300 rounded px-1.5 py-0.5 bg-white font-bold">
+                  <option value="1" ${st.machines === 1 ? "selected" : ""}>1</option>
+                  <option value="2" ${st.machines === 2 ? "selected" : ""}>2</option>
+                  <option value="3" ${st.machines === 3 ? "selected" : ""}>3</option>
+                </select>
+              </label>
+              ${idx < sc.stations.length - 1 ? `<label>站後 Buffer: <input type="number" min="0" max="20" value="${st.bufferAfter}" onchange="updateWhatIfParam(${idx}, 'bufferAfter', this.value)" class="w-12 border border-slate-300 rounded px-1 py-0.5 text-center font-bold bg-white" /></label>` : ""}
+            </div>
+          </div>
+          <div class="flex items-center space-x-3 text-xs">
+            <span class="text-slate-500">單件秒數:</span>
+            <input type="range" min="1" max="30" step="0.1" value="${st.avgCycleSec}" oninput="updateWhatIfParam(${idx}, 'avgCycleSec', this.value)" class="flex-1" />
+            <span id="m6-val-${idx}" class="font-bold text-blue-700 w-14 text-right">${st.avgCycleSec.toFixed(1)}s</span>
+          </div>
+        </div>
+      `).join("");
+      updateWhatIfDashboard();
+    }
+
+    function updateWhatIfParam(idx, key, val) {
+      appState.scenarios[appState.activeScenarioIdx].stations[idx][key] = parseFloat(val);
+      if (key === "avgCycleSec") document.getElementById(`m6-val-${idx}`).textContent = `${parseFloat(val).toFixed(1)}s`;
+      updateWhatIfDashboard();
+      renderModule7();
+    }
+
+    function updateWhatIfDashboard() {
+      const baseM = calcScenarioMetrics(appState.scenarios[0].stations);
+      const curM = calcScenarioMetrics(appState.scenarios[appState.activeScenarioIdx].stations);
+      const gain = baseM.throughput > 0 ? (((curM.throughput - baseM.throughput) / baseM.throughput) * 100).toFixed(1) : "0.0";
+      document.getElementById("m6-bn-badge").textContent = `瓶頸：${curM.bnId} (${curM.ct.toFixed(2)}s)`;
+      document.getElementById("m6-ct").textContent = `${curM.ct.toFixed(2)} 秒`;
+      document.getElementById("m6-bal").textContent = `${curM.balance.toFixed(1)} %`;
+      document.getElementById("m6-th").textContent = `${curM.throughput.toFixed(1)} 件/hr`;
+      document.getElementById("m6-gain").textContent = `${parseFloat(gain) >= 0 ? "+" : ""}${gain} %`;
+      const maxEff = Math.max(...curM.loads.map(x => x.effCt), 1);
+      document.getElementById("m6-load-bars").innerHTML = curM.loads.map(s => `
+        <div class="flex items-center space-x-2 text-xs">
+          <span class="w-12 font-semibold ${s.id === curM.bnId ? "text-rose-400" : "text-slate-300"}">${s.id}</span>
+          <div class="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden"><div style="width:${(s.effCt / maxEff) * 100}%" class="h-full ${s.id === curM.bnId ? "bg-rose-500" : "bg-blue-500"}"></div></div>
+          <span class="w-12 text-right font-mono">${s.effCt.toFixed(2)}s</span>
+        </div>
+      `).join("");
+      document.getElementById("m6-advice").innerHTML = `<strong>IE 診斷：</strong>瓶頸站為 <strong>${curM.bnId}</strong>，平衡率 <strong>${curM.balance.toFixed(1)}%</strong>，較基準產出率變化 <strong>${parseFloat(gain) >= 0 ? "+" : ""}${gain}%</strong>。`;
+    }
+
+    function saveScenarioToLog() {
+      const sc = appState.scenarios[appState.activeScenarioIdx];
+      appState.savedLogs.push({ name: `${sc.name} (#${appState.savedLogs.length + 1})`, strategy: sc.strategy, stations: sc.stations.map(s => ({ ...s })) });
+      renderModule7();
+      showToast("已寫入方案對比表！", "success");
+    }
+
+    function renderModule7() {
+      if (!appState.savedLogs.length) return;
+      const baseM = calcScenarioMetrics(appState.savedLogs[0].stations);
+      document.getElementById("m7-records-tbody").innerHTML = appState.savedLogs.map((sc, i) => {
+        const m = calcScenarioMetrics(sc.stations);
+        const diff = i === 0 ? "0.0" : (((m.throughput - baseM.throughput) / baseM.throughput) * 100).toFixed(1);
+        return `
+          <tr class="${i === 0 ? "bg-slate-50 font-medium" : "hover:bg-slate-50"}">
+            <td class="py-2.5 px-3 text-left font-bold">${sc.name}</td>
+            <td class="py-2.5 px-3 text-slate-600">${sc.strategy}</td>
+            <td class="py-2.5 px-3 font-semibold text-rose-600">${m.bnId}</td>
+            <td class="py-2.5 px-3 font-bold">${m.ct.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-emerald-700 font-semibold">${m.balance.toFixed(1)}%</td>
+            <td class="py-2.5 px-3">${m.totalBuf} 件</td>
+            <td class="py-2.5 px-3 font-bold text-blue-700">${m.throughput.toFixed(2)}</td>
+            <td class="py-2.5 px-3">${i === 0 ? "基準" : `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-xs">${parseFloat(diff) >= 0 ? "+" : ""}${diff}%</span>`}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    // ================= 模組 8：雲端五表檢視 =================
+    function renderModule8() {
+      const d = appState.snapshot?.data;
+      if (!d) return;
+      const defs = [
+        { code: "TA1", table: "event", desc: "工站刷卡作業事件", cnt: d.ta1_events.length },
+        { code: "TA2", table: "station_wip", desc: "工站 WIP 與上限設定", cnt: d.ta2_station_wip.length },
+        { code: "TA3", table: "station_flow", desc: "工序流程先後關係", cnt: d.ta3_station_flow.length },
+        { code: "TA4", table: "production_run", desc: "生產場次觀測主表", cnt: d.ta4_production_run.length },
+        { code: "TA5", table: "wip_timeline", desc: "WIP 階梯變化歷程", cnt: d.ta5_wip_timeline.length }
+      ];
+      document.getElementById("m8-tables-summary").innerHTML = defs.map(x => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50">
+          <div class="text-xs font-bold text-blue-700">${x.code} — ${x.table}</div>
+          <div class="text-2xl font-bold text-slate-900 mt-1">${x.cnt} 筆</div>
+          <div class="text-xs text-slate-500 mt-1">${x.desc}</div>
+        </div>
+      `).join("");
+    }
+
+    function exportComparisonTableCsv() {
+      const baseM = calcScenarioMetrics(appState.savedLogs[0].stations);
+      const lines = ["模擬方案,IE策略,瓶頸站,整線CT(秒),平衡率(%),總緩衝容量,產出率(件/小時),較基準提升(%)"];
+      appState.savedLogs.forEach((sc, i) => {
+        const m = calcScenarioMetrics(sc.stations);
+        const diff = i === 0 ? "0.0" : (((m.throughput - baseM.throughput) / baseM.throughput) * 100).toFixed(1);
+        lines.push([`"${sc.name}"`, `"${sc.strategy}"`, m.bnId, m.ct.toFixed(2), m.balance.toFixed(1), m.totalBuf, m.throughput.toFixed(2), diff].join(","));
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${appState.activePairKey?.replace("|", "_") || "whatif"}_comparison.csv`;
+      a.click();
+    }
+
+    function switchModule(num) {
+      for (let i = 1; i <= 8; i++) {
+        document.getElementById(`module-${i}`).classList.toggle("hidden", i !== num);
+        const btn = document.getElementById(`nav-tab-${i}`);
+        btn.classList.toggle("nav-pill-active", i === num);
+        btn.classList.toggle("nav-pill-inactive", i !== num);
+      }
+      if (num === 5) runEmpiricalSimulation();
+    }
+
+    function showToast(msg, type) {
+      const b = document.getElementById("toast-banner");
+      const c = document.getElementById("toast-content");
+      c.className = `rounded-lg px-4 py-2.5 text-xs sm:text-sm font-medium flex items-center justify-between ${type === "error" ? "bg-rose-50 text-rose-800 border border-rose-200" : "bg-emerald-50 text-emerald-800 border border-emerald-200"}`;
+      document.getElementById("toast-text").textContent = msg;
+      b.classList.remove("hidden");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      switchModule(2);
+      syncAllData();
+    });
+  </script>
 </body>
 </html>
